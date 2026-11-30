@@ -389,7 +389,9 @@ function MeetingCard({ p, onJoin, onOpen }: { p: Post; onJoin: (p: Post) => void
 
 function NewsCard({ p, onLike, onOpen }: { p: Post; onLike: (p: Post) => void; onOpen: (p: Post) => void }) {
   return (
-    <article className={p.kind === 'alert' ? 'digest-news alert' : 'digest-news'} style={tint(p.color)}>
+    // A press anywhere on the card opens it, the text too (the user, 30 Nov); its own buttons keep their jobs.
+    <article className={p.kind === 'alert' ? 'digest-news alert' : 'digest-news'} style={{ ...tint(p.color), cursor: 'pointer' }}
+      onClick={e => { if (!(e.target as HTMLElement).closest('button, a')) onOpen(p) }}>
       <button type="button" className="digest-cover" onClick={() => onOpen(p)} style={{ background: cover(p) }} aria-label={p.title}>
         {!p.image_url && !p.video_id && <span className="digest-cover-art" aria-hidden><KindIcon p={p} size={38} /><i /><i /><i /></span>}
         {p.video_id && <span className="digest-play" aria-hidden><Play size={26} fill="currentColor" /></span>}
