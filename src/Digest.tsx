@@ -71,7 +71,7 @@ const tint = (h: Hue) => ({ ['--hue' as string]: hue(h).ink, ['--soft' as string
 const ytThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 // A photo shows from its top, where a heading usually is (the user, 20 Nov: "show top part of the uploaded image").
 const cover = (p: Post) => (p.image_url ? `center top/cover no-repeat url(${p.image_url})`
-  : p.video_id ? `center/cover no-repeat url(${ytThumb(p.video_id)})` : grad(p.color))
+  : p.video_id && !p.video_id.startsWith('/') ? `center/cover no-repeat url(${ytThumb(p.video_id)})` : grad(p.color))
 
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
@@ -1138,6 +1138,32 @@ function VideoPlayer({ postId, videoId }: { postId: string; videoId: string }) {
   return <div className="digest-video"><div ref={box} /></div>
 }
 
+/**
+ * A video kept with the Platform, app.cyrix.in/videos/… (KPI 0316; the user, 30 Nov: "go with option 2"): the phone's
+ * own player, picture-in-picture included, reporting how far each person got the same way as YouTube.
+ */
+function AppVideoPlayer({ postId, path }: { postId: string; path: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    let furthest = 0, sent = -1, last = 0
+    const report = () => {
+      if (postId === PREVIEW_ID) return
+      furthest = Math.max(furthest, Math.floor(v.currentTime || 0))
+      if (furthest === sent) return
+      sent = furthest
+      void supabase.rpc('digest_video_progress', { p_id: postId, p_seconds: furthest, p_duration: Math.round(Number.isFinite(v.duration) ? v.duration : 0) }).then(() => {}, () => {})
+    }
+    const tick = () => { if (Date.now() - last >= 15_000) { last = Date.now(); report() } }
+    v.addEventListener('timeupdate', tick)
+    v.addEventListener('pause', report)
+    v.addEventListener('ended', report)
+    return () => { v.removeEventListener('timeupdate', tick); v.removeEventListener('pause', report); v.removeEventListener('ended', report); report() }
+  }, [postId, path])
+  return <div className="digest-video"><video ref={ref} src={path} controls playsInline preload="metadata" /></div>
+}
+
 export function Sheet({ label, onClose, children, wide, video }: { label: string; onClose: () => void; children: React.ReactNode; wide?: boolean; video?: boolean }) {
   useEffect(() => {
     const html = document.documentElement, body = document.body
@@ -1305,7 +1331,7 @@ function PostSheet({ p, onClose, onLike, onJoin }: { p: Post; onClose: () => voi
   if (p.kind === 'video' && p.video_id) {
     return (
       <Sheet label={p.title} onClose={onClose} video>
-        <VideoPlayer postId={p.id} videoId={p.video_id} />
+        {p.video_id.startsWith('/') ? <AppVideoPlayer postId={p.id} path={p.video_id} /> : <VideoPlayer postId={p.id} videoId={p.video_id} />}
         <div className="digest-split-head" style={tint(p.color)}>
           <span className="digest-split-kind"><KindIcon p={p} size={14} /> {kind}</span>
           <h2>{p.title}</h2>
