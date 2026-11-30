@@ -1328,7 +1328,8 @@ function PostSheet({ p, onClose, onLike, onJoin }: { p: Post; onClose: () => voi
       </div>
   )
 
-  if (p.kind === 'video' && p.video_id) {
+  // Any post with a video plays it here, an announcement too (KPI 0317; the user, 30 Nov).
+  if (p.video_id) {
     return (
       <Sheet label={p.title} onClose={onClose} video>
         {p.video_id.startsWith('/') ? <AppVideoPlayer postId={p.id} path={p.video_id} /> : <VideoPlayer postId={p.id} videoId={p.video_id} />}
