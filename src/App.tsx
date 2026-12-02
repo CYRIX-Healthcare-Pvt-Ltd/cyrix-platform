@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
-import { useTileLayout } from './lib/tileLayout'
+import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
 
 /**
@@ -326,7 +326,7 @@ function SignIn() {
 function Portal() {
   const [modules, setModules] = useState<Module[] | null>(null)
   /** Name and photo together: the header shows both, the greeting one. */
-  const [me, setMe] = useState<{ full_name: string; avatar: string | null; id: string; ecode: string; mgrId: string | null; tiles: string[] | null } | null>(null)
+  const [me, setMe] = useState<{ full_name: string; avatar: string | null; id: string; ecode: string; mgrId: string | null; tiles: string[] | null; layout: SavedLayout } | null>(null)
   /** HR, SW, IT and Marketing admin logins: no Cyrix Digest on their home page (the user, 10 Oct). */
   const [adminLogin, setAdminLogin] = useState<boolean | null>(null)
   // Team rank 1 this month: gold greeting, dust and a gold Digest ring (the user, 10 Nov).
@@ -405,14 +405,14 @@ function Portal() {
               // avatar comes along for the ride. It is a data URL on the
               // row itself rather than a file to go and fetch, so the
               // photo costs this query nothing extra to carry.
-              .select('id, full_name, ecode, avatar, account_type, reporting_manager_id, tile_order')
+              .select('id, full_name, ecode, avatar, account_type, reporting_manager_id, tile_order, tile_layout')
               .eq('auth_user_id', uid).maybeSingle()
           : Promise.resolve({ data: null }),
         loadModules(),
       ])
       if (!alive) return
       if (me.data?.full_name) {
-        setMe({ full_name: me.data.full_name.trim(), avatar: me.data.avatar ?? null, id: String(me.data.id), ecode: String(me.data.ecode ?? ''), mgrId: me.data.reporting_manager_id ?? null, tiles: me.data.tile_order ?? null })
+        setMe({ full_name: me.data.full_name.trim(), avatar: me.data.avatar ?? null, id: String(me.data.id), ecode: String(me.data.ecode ?? ''), mgrId: me.data.reporting_manager_id ?? null, tiles: me.data.tile_order ?? null, layout: me.data.tile_layout ?? null })
       }
       if (mods === null) setFailed(true)
       else setModules(mods)
@@ -534,11 +534,11 @@ function Portal() {
         )}
 
         {modules && modules.length > 0 && (
-          <Tiles uid={me?.id} saved={me?.tiles ?? null} arriving={arriving} openCyra={openCyra} items={(digestDesk
+          <Tiles uid={me?.id} saved={me?.tiles ?? null} savedLayout={me?.layout ?? null} arriving={arriving} openCyra={openCyra} items={(digestDesk
             ? [...modules, { code: 'digest', name: 'Cyrix Digest', description: 'Post news, meetings and polls', path: '/kpi/digest', icon: 'Newspaper', sort_order: 999, is_active: true }]
             : modules).concat(me?.ecode === 'E9999'
               // Cyrix PI (Purchase), test login first (the user, 2 Dec); same tab like the others, the app keeps its own users.
-              ? [{ code: 'purchase', name: 'Purchase', description: 'Cyrix PI', path: '/purchase/', icon: 'ShoppingCart', sort_order: 998, is_active: true }]
+              ? [{ code: 'purchase', name: 'Procurement Hub', description: 'Cyrix PI', path: '/purchase/', icon: 'ShoppingCart', sort_order: 998, is_active: true }]
               : [])} />
         )}
 
@@ -570,14 +570,14 @@ function useTileStatus(uid: string | undefined) {
 }
 
 /** The module tiles: KPI first, the rest in the person's order; long press or drag to arrange (the user, 25 Nov). */
-function Tiles({ uid, saved, items, arriving, openCyra }: { uid: string | undefined; saved: string[] | null; items: Module[]; arriving: boolean; openCyra: () => Promise<void> | void }) {
+function Tiles({ uid, saved, savedLayout, items, arriving, openCyra }: { uid: string | undefined; saved: string[] | null; savedLayout: SavedLayout; items: Module[]; arriving: boolean; openCyra: () => Promise<void> | void }) {
   const { order, save, reset, failed, retry } = useTileOrder(uid, saved)
   const sorted = arrange(items, order)
   const grid = useRef<HTMLDivElement>(null)
   const { editing, live, lifted, bind, begin, finish } = useArrange(sorted.map(m => m.code), save, grid)
   const status = useTileStatus(uid)
   // Per row and each tile's size, on a computer (the user, 2 Dec): chosen in Arrange.
-  const { cols, sizeOf, setCols, setSize, changed, resetLayout } = useTileLayout(uid)
+  const { cols, sizeOf, setCols, setSize, changed, resetLayout } = useTileLayout(uid, savedLayout)
   const shown = live.map(c => sorted.find(m => m.code === c)).filter((m): m is Module => !!m)
   // Their first tile, loaded ahead while the page is idle (the user, 23 Nov: "faster opening").
   const first = shown[0]?.path
