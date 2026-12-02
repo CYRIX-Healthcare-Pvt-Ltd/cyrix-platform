@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUp, ChevronRight, Loader2, Network, Search, Users, X } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ChevronRight, ClipboardCheck, Loader2, LocateFixed, Network, Search, Users, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import { initialsOf } from './Avatar'
 import { supabase } from './lib/supabase'
@@ -143,9 +143,33 @@ export default function OrgChart() {
   }, [me])
   const team = me ? me.kids : org?.tops ?? []
 
+  const viewer = useViewer()
+  // Department and place narrow the whole organisation to a list (the reference's two dropdowns).
+  const [dept, setDept] = useState('')
+  const [place, setPlace] = useState('')
+  const [checking, setChecking] = useState(false)
+  const choices = useMemo(() => {
+    const d = new Set<string>(), l = new Set<string>()
+    for (const p of org?.people ?? []) { if (p.department) d.add(p.department); if (p.location) l.add(p.location) }
+    return { depts: [...d].sort(), places: [...l].sort() }
+  }, [org])
+  const filtered = useMemo(() => {
+    if (!org || (!dept && !place)) return null
+    return org.people.filter(p => (!dept || p.department === dept) && (!place || p.location === place))
+      .sort((a, b) => b.total - a.total || a.full_name.localeCompare(b.full_name))
+  }, [org, dept, place])
+  const checks = useMemo(() => (org && viewer.canCheck ? dataChecks(org.people) : null), [org, viewer.canCheck])
+  const listing = checking && checks ? null : filtered
+  const jump = (p: Person) => { setDept(''); setPlace(''); setChecking(false); go(p.ecode.toUpperCase()) }
+  const shown = useMemo(() => {
+    if (checking && checks) return checks.flatMap(c => c.people).slice(0, 60)
+    if (listing) return listing.slice(0, 60)
+    return [...chain, ...(me ? [me] : []), ...team]
+  }, [checking, checks, listing, chain, me, team])
+
   // Photos for the cards on screen only, so the tree itself stays a few KB.
   useEffect(() => {
-    const want = [...chain, ...(me ? [me] : []), ...team].filter(p => p.has_photo && !asked.current.has(p.id)).map(p => p.id).slice(0, 60)
+    const want = shown.filter(p => p.has_photo && !asked.current.has(p.id)).map(p => p.id).slice(0, 60)
     if (!want.length) return
     want.forEach(id => asked.current.add(id))
     supabase.rpc('org_faces', { p_ids: want }).then(({ data }) => {
@@ -157,7 +181,7 @@ export default function OrgChart() {
         return n
       })
     })
-  }, [chain, me, team])
+  }, [shown])
 
   useEffect(() => { document.title = me ? `${me.full_name} · Org chart` : 'Org chart · Cyra' }, [me])
 
@@ -175,13 +199,65 @@ export default function OrgChart() {
 
       <main className="org-main">
         <div className="org-tools">
-          {org && <Finder people={org.people} onPick={p => go(p.ecode.toUpperCase())} />}
+          {org && <Finder people={org.people} onPick={jump} />}
+          {org && (
+            <div className="org-filters">
+              <select value={dept} onChange={e => setDept(e.target.value)} aria-label="Department">
+                <option value="">All departments</option>
+                {choices.depts.map(d => <option key={d}>{d}</option>)}
+              </select>
+              <select value={place} onChange={e => setPlace(e.target.value)} aria-label="Location">
+                <option value="">All locations</option>
+                {choices.places.map(d => <option key={d}>{d}</option>)}
+              </select>
+              {viewer.ecode && org.byCode.has(viewer.ecode) && (
+                <button className="org-chip" onClick={() => jump(org.byCode.get(viewer.ecode!)!)} title="Show me on the chart">
+                  <LocateFixed size={15} /> Me
+                </button>
+              )}
+              {checks && (
+                <button className={checking ? 'org-chip on' : 'org-chip'} onClick={() => setChecking(v => !v)} title="Gaps in the HR records (HR and admins only)">
+                  <ClipboardCheck size={15} /> Data check <span>{checks.reduce((n, c) => n + c.people.length, 0)}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
+
+        {org && checking && checks && (
+          <div className="org-lists">
+            <p className="org-list-lead">Records HR may want to fix. They change here as soon as the employee rows are corrected.</p>
+            {checks.filter(c => c.people.length > 0).map(c => (
+              <section className="org-team" key={c.key}>
+                <h2 className="org-team-head">{c.title}<span>{c.people.length}</span></h2>
+                <p className="org-list-why">{c.why}</p>
+                <div className="org-grid">{c.people.map(p => <Card key={p.id} p={p} src={faces[p.id]} jump onTeam={() => jump(p)} />)}</div>
+              </section>
+            ))}
+            {checks.some(c => c.people.length === 0) && (
+              <p className="org-list-lead">All clear: {checks.filter(c => c.people.length === 0).map(c => c.title.toLowerCase()).join(', ')}.</p>
+            )}
+          </div>
+        )}
+
+        {org && listing && (
+          <div className="org-lists">
+            <section className="org-team">
+              <h2 className="org-team-head">
+                {[dept, place].filter(Boolean).join(' · ')}<span>{listing.length}</span>
+                <button className="org-link org-clear" onClick={() => { setDept(''); setPlace('') }}><X size={13} /> Clear</button>
+              </h2>
+              {listing.length === 0
+                ? <p className="org-note org-note-small">No one matches both.</p>
+                : <div className="org-grid">{listing.map(p => <Card key={p.id} p={p} src={faces[p.id]} jump onTeam={() => jump(p)} />)}</div>}
+            </section>
+          </div>
+        )}
 
         {err && !org && <p className="org-note">The chart could not load: {err}</p>}
         {!org && !err && <p className="org-note"><Loader2 className="spin" size={18} /> Loading the organisation…</p>}
 
-        {org && (
+        {org && !listing && !(checking && checks) && (
           <div className="org-canvas">
             {focus !== TOP && (
               <button className="org-top" onClick={() => go(TOP)}><ArrowUp size={14} /> Back to Top</button>
@@ -242,7 +318,7 @@ function Face({ p, src, size }: { p: Person; src?: string; size?: 'sm' | 'lg' })
   return <span className={cls} style={{ background: TINTS[t], color: INKS[t] }} aria-hidden>{initialsOf(p.full_name)}</span>
 }
 
-function Card({ p, src, focus, onTeam }: { p: Person; src?: string; focus?: boolean; onTeam: () => void }) {
+function Card({ p, src, focus, jump, onTeam }: { p: Person; src?: string; focus?: boolean; jump?: boolean; onTeam: () => void }) {
   const [info, setInfo] = useState(false)
   // The office number is asked for one person when their Details opens (KPI 0323), never in bulk.
   const [phone, setPhone] = useState<string | null | undefined>(undefined)
@@ -285,7 +361,9 @@ function Card({ p, src, focus, onTeam }: { p: Person; src?: string; focus?: bool
         </dl>
       )}
       <footer className="org-card-foot">
-        {!focus && p.kids.length > 0
+        {jump
+          ? <button className="org-link" onClick={onTeam}><Network size={13} /> Show in chart</button>
+          : !focus && p.kids.length > 0
           ? <button className="org-link" onClick={onTeam}><Users size={13} /> View Team ({p.kids.length})</button>
           : <span className="org-foot-note">{focus ? `${p.kids.length} direct · ${p.total} in the whole team` : ''}</span>}
         <button className="org-link org-link-quiet" onClick={() => setInfo(v => !v)}>{info ? 'Less' : 'Details'}</button>
@@ -363,4 +441,43 @@ function Finder({ people, onPick }: { people: Person[]; onPick: (p: Person) => v
       )}
     </div>
   )
+}
+
+/* Who is looking: their own code for the Me button, and whether they may see the HR data check
+   (HR, SW and IT admins, and the Ops admins). The check only reads what the chart already holds. */
+function useViewer() {
+  const [v, setV] = useState<{ ecode: string | null; canCheck: boolean }>({ ecode: null, canCheck: false })
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const { data: auth } = await supabase.auth.getUser()
+      const { data: row } = await supabase.from('employees').select('id, ecode').eq('auth_user_id', auth.user?.id ?? '').maybeSingle()
+      if (!alive || !row) return
+      const [{ data: roles }, { data: ops }] = await Promise.all([
+        supabase.from('user_roles').select('role').eq('employee_id', row.id),
+        supabase.rpc('is_ops_admin'),
+      ])
+      if (!alive) return
+      const names = (roles ?? []).map(r => String(r.role))
+      setV({ ecode: String(row.ecode).toUpperCase(), canCheck: !!ops || names.some(r => r === 'hr_admin' || r === 'sw_admin' || r === 'it_admin') })
+    })()
+    return () => { alive = false }
+  }, [])
+  return v
+}
+
+const BIG_TEAM = 25
+function dataChecks(people: Person[]) {
+  const byName = (a: Person, b: Person) => a.full_name.localeCompare(b.full_name)
+  const blank = (v: string | null) => !v || !v.trim()
+  return [
+    { key: 'nomgr', title: 'No reporting manager', why: 'At the top of the chart but not a director, so the manager is missing or is no longer active.',
+      people: people.filter(p => !p.parent && !/director/i.test(p.designation ?? '')).sort(byName) },
+    { key: 'big', title: `More than ${BIG_TEAM} direct reports`, why: 'Worth a look: often a level of managers is missing in the records.',
+      people: people.filter(p => p.kids.length > BIG_TEAM).sort((a, b) => b.kids.length - a.kids.length) },
+    { key: 'desig', title: 'No designation', why: 'The card shows a dash where the role should be.', people: people.filter(p => blank(p.designation)).sort(byName) },
+    { key: 'dept', title: 'No department', why: 'Left out of the department filter.', people: people.filter(p => blank(p.department)).sort(byName) },
+    { key: 'loc', title: 'No location', why: 'Left out of the location filter.', people: people.filter(p => blank(p.location)).sort(byName) },
+    { key: 'mail', title: 'No official email', why: 'No @cyrix.in address on the record.', people: people.filter(p => !p.work_email).sort(byName) },
+  ]
 }

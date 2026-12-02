@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type F
 import Logo from './Logo'
 import CyraMark from './CyraMark'
 import ProfileCard from './ProfileCard'
+import PhotoNudge from './PhotoNudge'
 import ThemeToggle from './ThemeToggle'
 import InstallButton from './InstallButton'
 import NotifyCard from './NotifyCard'
@@ -514,6 +515,7 @@ function Portal() {
         )}
 
         {me && <NotifyCard />}
+        {me && !me.avatar && adminLogin === false && <PhotoNudge onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
 
         {modules === null && !failed && (
           <div className="tiles">
