@@ -1,5 +1,5 @@
 import { session as sessionStore } from './lib/storage'
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import Logo from './Logo'
 import CyraMark from './CyraMark'
 import ProfileCard from './ProfileCard'
@@ -13,7 +13,6 @@ import { dropPush } from './lib/push'
 import ForgotPassword from './ForgotPassword'
 import DeviceGate from './DeviceGate'
 import Ops from './Ops'
-import OrgChart from './OrgChart'
 import { deviceCheck, sessionIdOf, sessionState, type DeviceCheck } from './lib/session'
 import type { Session } from '@supabase/supabase-js'
 import {
@@ -24,6 +23,8 @@ import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
 import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
+// Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
+const OrgChart = lazy(() => import('./OrgChart'))
 
 /**
  * app.cyrix.in — sign in once, then pick a module.
@@ -150,7 +151,7 @@ export default function App() {
   // /ops is the portal's own page, not a module behind a rewrite (KPI 0227): it answers only to Ops admins.
   if (window.location.pathname.replace(/\/+$/, '') === '/ops') return <Ops />
   // /org: the whole organisation for anyone signed in, reached by its address or five taps on the Cyra mark (KPI 0321).
-  if (window.location.pathname.replace(/\/+$/, '') === '/org') return <OrgChart />
+  if (window.location.pathname.replace(/\/+$/, '') === '/org') return <Suspense fallback={<Splash />}><OrgChart /></Suspense>
   return <Portal />
 }
 

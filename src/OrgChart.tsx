@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUp, ChevronRight, Loader2, Network, Search, Users, X } 
 import ThemeToggle from './ThemeToggle'
 import { initialsOf } from './Avatar'
 import { supabase } from './lib/supabase'
+import { local } from './lib/storage'
 import './org.css'
 
 /**
@@ -28,6 +29,32 @@ interface Row {
 interface Person extends Row { kids: Person[]; total: number; parent: Person | null }
 
 const TOP = '__top__'
+
+/*
+ * Fast every time (the user, 2 Dec: "make sure this doesn't take a lot of time to load every time"). The last tree
+ * and the photos already seen are kept on this device, so the chart draws at once from them and then quietly
+ * swaps in the fresh copy from org_chart() (~14 ms in the database, ~70 KB). HR's edits still show on the same
+ * visit, a moment after the page opens. Photos are refetched only when they are not kept yet.
+ */
+const TREE_KEY = 'cyra.org.tree.v1'
+const FACE_KEY = 'cyra.org.faces.v1'
+const FACE_BUDGET = 1_500_000 // characters of data URLs kept on the device, about 1.5 MB
+function readJson<T>(key: string): T | null {
+  try { const v = local.getItem(key); return v ? (JSON.parse(v) as T) : null } catch { return null }
+}
+function writeJson(key: string, v: unknown) {
+  try { local.setItem(key, JSON.stringify(v)) } catch { /* full or blocked: the page still works, just not cached */ }
+}
+function keepFaces(all: Record<string, string>) {
+  let used = 0
+  const kept: Record<string, string> = {}
+  // Newest last in insertion order, so keep from the end until the budget is spent.
+  for (const [id, url] of Object.entries(all).reverse()) {
+    if (used + url.length > FACE_BUDGET) break
+    used += url.length; kept[id] = url
+  }
+  writeJson(FACE_KEY, kept)
+}
 
 // A soft colour per department, so the initials circles group by team at a glance (as the reference's pastels).
 const TINTS = ['#e0f2fe', '#fce7f3', '#ede9fe', '#dcfce7', '#fef3c7', '#ffe4e6', '#e0e7ff', '#ccfbf1', '#f3e8ff', '#fae8ff']
@@ -73,18 +100,21 @@ function readFocus() {
 }
 
 export default function OrgChart() {
-  const [rows, setRows] = useState<Row[] | null>(null)
+  const [rows, setRows] = useState<Row[] | null>(() => readJson<Row[]>(TREE_KEY))
   const [err, setErr] = useState<string | null>(null)
   const [focus, setFocus] = useState<string>(readFocus)
-  const [faces, setFaces] = useState<Record<string, string>>({})
-  const asked = useRef(new Set<string>())
+  const [faces, setFaces] = useState<Record<string, string>>(() => readJson<Record<string, string>>(FACE_KEY) ?? {})
+  const asked = useRef(new Set<string>(Object.keys(faces)))
 
   useEffect(() => {
     let alive = true
     supabase.rpc('org_chart').then(({ data, error }) => {
       if (!alive) return
-      if (error) setErr(error.message)
-      else setRows((data ?? []) as Row[])
+      if (error) { setErr(error.message); return }
+      const fresh = (data ?? []) as Row[]
+      writeJson(TREE_KEY, fresh)
+      // Same as what is on screen: keep the old object so nothing redraws.
+      setRows(r => (r && JSON.stringify(r) === JSON.stringify(fresh) ? r : fresh))
     })
     return () => { alive = false }
   }, [])
@@ -120,7 +150,12 @@ export default function OrgChart() {
     want.forEach(id => asked.current.add(id))
     supabase.rpc('org_faces', { p_ids: want }).then(({ data }) => {
       if (!data?.length) return
-      setFaces(f => { const n = { ...f }; for (const r of data as { id: string; avatar: string }[]) n[r.id] = r.avatar; return n })
+      setFaces(f => {
+        const n = { ...f }
+        for (const r of data as { id: string; avatar: string }[]) n[r.id] = r.avatar
+        keepFaces(n)
+        return n
+      })
     })
   }, [chain, me, team])
 
@@ -143,7 +178,7 @@ export default function OrgChart() {
           {org && <Finder people={org.people} onPick={p => go(p.ecode.toUpperCase())} />}
         </div>
 
-        {err && <p className="org-note">The chart could not load: {err}</p>}
+        {err && !org && <p className="org-note">The chart could not load: {err}</p>}
         {!org && !err && <p className="org-note"><Loader2 className="spin" size={18} /> Loading the organisation…</p>}
 
         {org && (
