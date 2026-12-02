@@ -11,7 +11,7 @@ import './org.css'
  * auto maintain an Org Chart ... it should also update as HR make changes"; "only the chart and search part";
  * "not as a new tile ... somewhere else like an easter egg").
  *
- * Nothing is stored here or copied anywhere: org_chart() (KPI 0321) reads employees live on every visit, so a
+ * Nothing is stored here or copied anywhere: org_people() (KPI 0322) reads employees live on every visit, so a
  * new joiner, a changed manager or a new designation shows the next time somebody opens the page.
  *
  * The layout follows the reference the user liked: one person in focus, the chain above them up to the top, and
@@ -25,6 +25,7 @@ import './org.css'
 interface Row {
   id: string; ecode: string; full_name: string; designation: string | null; department: string | null
   function_name: string | null; location: string | null; manager_id: string | null; has_photo: boolean
+  work_email?: string | null
 }
 interface Person extends Row { kids: Person[]; total: number; parent: Person | null }
 
@@ -33,10 +34,10 @@ const TOP = '__top__'
 /*
  * Fast every time (the user, 2 Dec: "make sure this doesn't take a lot of time to load every time"). The last tree
  * and the photos already seen are kept on this device, so the chart draws at once from them and then quietly
- * swaps in the fresh copy from org_chart() (~14 ms in the database, ~70 KB). HR's edits still show on the same
+ * swaps in the fresh copy from org_people() (~14 ms in the database, ~70 KB). HR's edits still show on the same
  * visit, a moment after the page opens. Photos are refetched only when they are not kept yet.
  */
-const TREE_KEY = 'cyra.org.tree.v1'
+const TREE_KEY = 'cyra.org.tree.v2'
 const FACE_KEY = 'cyra.org.faces.v1'
 const FACE_BUDGET = 1_500_000 // characters of data URLs kept on the device, about 1.5 MB
 function readJson<T>(key: string): T | null {
@@ -108,7 +109,7 @@ export default function OrgChart() {
 
   useEffect(() => {
     let alive = true
-    supabase.rpc('org_chart').then(({ data, error }) => {
+    supabase.rpc('org_people').then(({ data, error }) => {
       if (!alive) return
       if (error) { setErr(error.message); return }
       const fresh = (data ?? []) as Row[]
@@ -126,7 +127,6 @@ export default function OrgChart() {
   }, [])
 
   const org = useMemo(() => (rows ? build(rows) : null), [rows])
-  const fit = useColumns()
 
   const go = useCallback((code: string) => {
     setFocus(code)
@@ -215,13 +215,17 @@ export default function OrgChart() {
             )}
 
             {team.length > 0 && (
-              <div className="org-team" style={{ ['--cols' as string]: Math.min(team.length, fit) }}>
-                {team.map(p => (
-                  <div className="org-cell" key={p.id}>
-                    <Card p={p} src={faces[p.id]} onTeam={() => go(p.ecode.toUpperCase())} />
-                  </div>
-                ))}
-              </div>
+              /* The whole team hangs from one line, in one box (the user, 2 Dec: a line down every column read as
+                 people reporting to the card above them). The grid takes as many cards a row as the screen fits. */
+              <section className="org-team" aria-label={me ? `${me.full_name}'s team` : 'Top of the organisation'}>
+                <h2 className="org-team-head">
+                  {me ? <>Reports to {me.full_name.split(/\s+/)[0]}</> : <>Top of the organisation</>}
+                  <span>{team.length}</span>
+                </h2>
+                <div className="org-grid">
+                  {team.map(p => <Card key={p.id} p={p} src={faces[p.id]} onTeam={() => go(p.ecode.toUpperCase())} />)}
+                </div>
+              </section>
             )}
             {me && team.length === 0 && <p className="org-note org-note-small">No one reports to {me.full_name.split(/\s+/)[0]}.</p>}
           </div>
@@ -229,18 +233,6 @@ export default function OrgChart() {
       </main>
     </div>
   )
-}
-
-// Three cards a row on a computer, two on a tablet, one on a phone.
-function useColumns() {
-  const pick = () => (window.innerWidth >= 960 ? 3 : window.innerWidth >= 620 ? 2 : 1)
-  const [n, setN] = useState(pick)
-  useEffect(() => {
-    const r = () => setN(pick())
-    window.addEventListener('resize', r)
-    return () => window.removeEventListener('resize', r)
-  }, [])
-  return n
 }
 
 function Face({ p, src, size }: { p: Person; src?: string; size?: 'sm' | 'lg' }) {
@@ -252,6 +244,16 @@ function Face({ p, src, size }: { p: Person; src?: string; size?: 'sm' | 'lg' })
 
 function Card({ p, src, focus, onTeam }: { p: Person; src?: string; focus?: boolean; onTeam: () => void }) {
   const [info, setInfo] = useState(false)
+  // The office number is asked for one person when their Details opens (KPI 0323), never in bulk.
+  const [phone, setPhone] = useState<string | null | undefined>(undefined)
+  useEffect(() => {
+    if (!info || phone !== undefined) return
+    let alive = true
+    supabase.rpc('org_contact', { p_id: p.id }).then(({ data }) => {
+      if (alive) setPhone((data as { official_phone: string | null }[] | null)?.[0]?.official_phone ?? null)
+    })
+    return () => { alive = false }
+  }, [info, phone, p.id])
   return (
     <article className={focus ? 'org-card org-card-focus' : 'org-card'}>
       <div className="org-card-head">
@@ -261,14 +263,15 @@ function Card({ p, src, focus, onTeam }: { p: Person; src?: string; focus?: bool
           <span>{p.designation ?? '—'}</span>
           <small>{p.location ?? ''}</small>
         </div>
-        <div className="org-stats">
+        {/* Counts only for somebody with a team; a row of zeros on every engineer's card is noise. */}
+        {p.kids.length > 0 && <div className="org-stats">
           <span className="org-stat org-stat-direct" title="Report directly">
             <b>{p.kids.length}</b><Users size={12} aria-label="direct reports" />
           </span>
           <span className="org-stat org-stat-all" title="Whole team, every level">
             <b>{p.total}</b><Network size={12} aria-label="whole team" />
           </span>
-        </div>
+        </div>}
       </div>
       {info && (
         <dl className="org-info">
@@ -276,6 +279,8 @@ function Card({ p, src, focus, onTeam }: { p: Person; src?: string; focus?: bool
           <dt>Department</dt><dd>{p.department ?? '—'}</dd>
           <dt>Function</dt><dd>{p.function_name ?? '—'}</dd>
           <dt>Location</dt><dd>{p.location ?? '—'}</dd>
+          <dt>Email</dt><dd>{p.work_email ? <a href={`mailto:${p.work_email}`}>{p.work_email}</a> : '—'}</dd>
+          <dt>Office no.</dt><dd>{phone === undefined ? '…' : phone ? <a href={`tel:${phone.replace(/[^0-9+]/g, '')}`}>{phone}</a> : '—'}</dd>
           <dt>Reports to</dt><dd>{p.parent ? p.parent.full_name : '—'}</dd>
         </dl>
       )}
@@ -310,7 +315,7 @@ function Finder({ people, onPick }: { people: Person[]; onPick: (p: Person) => v
     const scored: { p: Person; s: number }[] = []
     for (const p of people) {
       const name = p.full_name.toLowerCase()
-      const hay = `${name} ${p.ecode.toLowerCase()} ${(p.designation ?? '').toLowerCase()} ${(p.location ?? '').toLowerCase()} ${(p.department ?? '').toLowerCase()}`
+      const hay = `${name} ${p.ecode.toLowerCase()} ${(p.designation ?? '').toLowerCase()} ${(p.location ?? '').toLowerCase()} ${(p.department ?? '').toLowerCase()} ${p.work_email ?? ''}`
       if (!words.every(w => hay.includes(w))) continue
       const s = p.ecode.toLowerCase() === words[0] ? 0 : name.startsWith(words[0]) ? 1 : name.includes(` ${words[0]}`) ? 2 : 3
       scored.push({ p, s })
@@ -325,7 +330,7 @@ function Finder({ people, onPick }: { people: Person[]; onPick: (p: Person) => v
       <input
         ref={box}
         value={q}
-        placeholder="Search by name, code, role or place"
+        placeholder="Search by name, code, role, place or email"
         aria-label="Search the organisation"
         onChange={e => { setQ(e.target.value); setOpen(true); setAt(0) }}
         onFocus={() => setOpen(true)}
