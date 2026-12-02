@@ -21,12 +21,27 @@
 .org-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; flex: 1; min-width: 0; }
 .org-count { font-weight: 400; color: var(--ink-500); font-size: 0.85rem; white-space: nowrap; }
 .org-main { max-width: 1680px; margin: 0 auto; padding: 1rem 16px 4rem; }
-.org-tools { display: flex; justify-content: flex-start; margin-bottom: 1.25rem; }
+.org-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem; }
+.org-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.org-filters select, .org-chip {
+  height: 2.4rem; box-sizing: border-box; padding: 0 0.8rem; max-width: 220px;
+  border: 1px solid var(--ink-200); border-radius: 999px; background: var(--white); color: var(--ink-900);
+  font: inherit; font-size: 0.82rem; cursor: pointer;
+}
+.org-chip { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600; color: var(--ink-700); }
+.org-chip:hover, .org-filters select:hover { border-color: var(--teal); }
+.org-chip.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+.org-chip span { font-size: 0.7rem; padding: 0 0.4rem; border-radius: 999px; background: var(--ink-100); color: var(--ink-700); }
+.org-chip.on span { background: rgb(255 255 255 / 0.25); color: #fff; }
+.org-lists { display: flex; flex-direction: column; gap: 1rem; }
+.org-list-lead { margin: 0; color: var(--ink-500); font-size: 0.85rem; }
+.org-list-why { margin: -0.4rem 0.25rem 0.7rem; color: var(--ink-500); font-size: 0.75rem; }
+.org-clear { margin-left: auto; color: var(--ink-500); font-weight: 500; }
 .org-note { display: flex; align-items: center; gap: 0.5rem; justify-content: center; color: var(--ink-500); margin: 2rem 0; }
 .org-note-small { margin: 0.5rem 0 0; font-size: 0.85rem; }
 
 /* Search, top left as in the reference. */
-.org-search { position: relative; width: min(340px, 100%); }
+.org-search { position: relative; width: min(340px, 100%); flex: 0 1 340px; }
 .org-search input {
   width: 100%; box-sizing: border-box;
   padding: 0.6rem 2.2rem 0.6rem 0.9rem;
