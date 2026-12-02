@@ -53,11 +53,11 @@
     },
         {
       "source": "/purchase/",
-      "destination": "https://65-1-83-140.sslip.io/"
+      "destination": "https://65-1-83-140.sslip.io/purchase/"
     },
     {
       "source": "/purchase/:path*",
-      "destination": "https://65-1-83-140.sslip.io/:path*"
+      "destination": "https://65-1-83-140.sslip.io/purchase/:path*"
     },
     {
       "source": "/pulse/",
