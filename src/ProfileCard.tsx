@@ -15,7 +15,7 @@ import { takeR1 } from './lib/r1Link'
  * person see their own manager's row).
  */
 interface Details {
-  ecode: string; designation: string | null; department: string | null; function_name: string | null
+  ecode: string; designation: string | null; grade: string | null; department: string | null; function_name: string | null
   location: string | null; work_email: string | null; official_phone: string | null
   date_of_joining: string | null; manager: string | null
 }
@@ -47,7 +47,7 @@ export default function ProfileCard({ name, avatar, onAvatar }: { name: string; 
     ;(async () => {
       const { data: auth } = await supabase.auth.getUser()
       const { data: me } = await supabase.from('employees')
-        .select('ecode, designation, department, function_name, location, work_email, official_phone, date_of_joining, reporting_manager_id')
+        .select('ecode, designation, grade, department, function_name, location, work_email, official_phone, date_of_joining, reporting_manager_id')
         .eq('auth_user_id', auth.user?.id ?? '').maybeSingle()
       if (!alive || !me) return
       const { data: mgr } = me.reporting_manager_id
@@ -72,6 +72,7 @@ export default function ProfileCard({ name, avatar, onAvatar }: { name: string; 
   const rows: Array<[string, string | null | undefined]> = d ? [
     ['Employee code', d.ecode],
     ['Designation', d.designation],
+    ['Grade', d.grade],
     ['Department', d.department],
     ['Function', d.function_name],
     ['Location', d.location],
