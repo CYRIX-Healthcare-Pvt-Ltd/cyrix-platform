@@ -17,7 +17,7 @@ import { deviceCheck, sessionIdOf, sessionState, type DeviceCheck } from './lib/
 import type { Session } from '@supabase/supabase-js'
 import {
   ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, LayoutGrid, LogOut, ArrowRight, Loader2,
-  Eye, EyeOff,
+  Eye, EyeOff, ShoppingCart,
 } from 'lucide-react'
 import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
@@ -35,7 +35,7 @@ import { warmModule, warmWhenIdle } from './lib/warm'
 
 /** The icon names the registry uses, resolved to real components. */
 const ICONS: Record<string, typeof ClipboardList> = {
-  ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper,
+  ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, ShoppingCart,
 }
 
 /**
@@ -533,9 +533,12 @@ function Portal() {
         )}
 
         {modules && modules.length > 0 && (
-          <Tiles uid={me?.id} saved={me?.tiles ?? null} arriving={arriving} openCyra={openCyra} items={digestDesk
+          <Tiles uid={me?.id} saved={me?.tiles ?? null} arriving={arriving} openCyra={openCyra} items={(digestDesk
             ? [...modules, { code: 'digest', name: 'Cyrix Digest', description: 'Post news, meetings and polls', path: '/kpi/digest', icon: 'Newspaper', sort_order: 999, is_active: true }]
-            : modules} />
+            : modules).concat(me?.ecode === 'E9999'
+              // Cyrix PI (Purchase), test login first (the user, 2 Dec); a new tab, the app keeps its own users.
+              ? [{ code: 'purchase', name: 'Purchase', description: 'Cyrix PI', path: '/purchase/', icon: 'ShoppingCart', sort_order: 998, is_active: true }]
+              : [])} />
         )}
 
         {/* Company news and meetings, under the tiles (KPI 0163). */}
@@ -594,9 +597,9 @@ function Tiles({ uid, saved, items, arriving, openCyra }: { uid: string | undefi
           // (the user, 24 Oct), or the first tile for somebody without KPI.
           const wide = shown.length % 2 === 1 && m.code === (shown.find(x => x.code === 'kpi') ?? shown[0]).code
           const st = status[m.code]
-          const b = bind(m.code, () => { if (m.code === 'cyra') void openCyra(); else window.location.href = m.path })
+          const b = bind(m.code, () => { if (m.code === 'cyra') void openCyra(); else if (m.code === 'purchase') window.open(m.path, '_blank', 'noopener'); else window.location.href = m.path })
           return (
-            <a key={m.code} className={`tile${wide ? ' wide' : ''}${lifted === m.code ? ' lifted' : ''}`} data-module={m.code} href={m.path}
+            <a key={m.code} className={`tile${wide ? ' wide' : ''}${lifted === m.code ? ' lifted' : ''}`} data-module={m.code} href={m.path} target={m.code === 'purchase' ? '_blank' : undefined} rel={m.code === 'purchase' ? 'noopener' : undefined}
               style={{ '--i': i } as CSSProperties} draggable={false} {...b}
               // A pointer resting on a tile, a finger landing on it, or focus reaching it: start loading that module.
               onPointerEnter={() => warmModule(m.path)} onFocus={() => warmModule(m.path)}
