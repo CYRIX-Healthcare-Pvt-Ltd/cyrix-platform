@@ -1,0 +1,326 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowUp, ChevronRight, Loader2, Network, Search, Users, X } from 'lucide-react'
+import ThemeToggle from './ThemeToggle'
+import { initialsOf } from './Avatar'
+import { supabase } from './lib/supabase'
+import './org.css'
+
+/**
+ * app.cyrix.in/org — the whole organisation, drawn from the employee rows HR keeps (the user, 2 Dec: "build and
+ * auto maintain an Org Chart ... it should also update as HR make changes"; "only the chart and search part";
+ * "not as a new tile ... somewhere else like an easter egg").
+ *
+ * Nothing is stored here or copied anywhere: org_chart() (KPI 0321) reads employees live on every visit, so a
+ * new joiner, a changed manager or a new designation shows the next time somebody opens the page.
+ *
+ * The layout follows the reference the user liked: one person in focus, the chain above them up to the top, and
+ * their direct team below as a grid of cards, each with its own "View Team". Search jumps to anyone by name,
+ * code, designation or location. The person in focus is in the address (/org?e=E1234), so a link can be shared
+ * and the browser's Back walks back up the path.
+ *
+ * Reached by the address, or by tapping the red dot of the portal's "Cyra." mark five times quickly.
+ */
+
+interface Row {
+  id: string; ecode: string; full_name: string; designation: string | null; department: string | null
+  function_name: string | null; location: string | null; manager_id: string | null; has_photo: boolean
+}
+interface Person extends Row { kids: Person[]; total: number; parent: Person | null }
+
+const TOP = '__top__'
+
+// A soft colour per department, so the initials circles group by team at a glance (as the reference's pastels).
+const TINTS = ['#e0f2fe', '#fce7f3', '#ede9fe', '#dcfce7', '#fef3c7', '#ffe4e6', '#e0e7ff', '#ccfbf1', '#f3e8ff', '#fae8ff']
+const INKS = ['#0369a1', '#be185d', '#6d28d9', '#15803d', '#b45309', '#be123c', '#4338ca', '#0f766e', '#7e22ce', '#a21caf']
+function tintOf(key: string | null) {
+  let h = 0
+  for (const ch of key ?? '') h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return h % TINTS.length
+}
+
+function build(rows: Row[]) {
+  const byId = new Map<string, Person>()
+  for (const r of rows) byId.set(r.id, { ...r, kids: [], total: 0, parent: null })
+  const tops: Person[] = []
+  for (const p of byId.values()) {
+    const m = p.manager_id ? byId.get(p.manager_id) : undefined
+    if (m) { p.parent = m; m.kids.push(p) } else tops.push(p)
+  }
+  const byName = (a: Person, b: Person) => b.kids.length - a.kids.length || a.full_name.localeCompare(b.full_name)
+  // Totals bottom-up, without recursion (a chain can be deep) and safe against a loop in the data.
+  const order: Person[] = []
+  const seen = new Set<Person>()
+  const stack = [...tops]
+  while (stack.length) {
+    const p = stack.pop()!
+    if (seen.has(p)) continue
+    seen.add(p); order.push(p)
+    p.kids.sort(byName)
+    stack.push(...p.kids)
+  }
+  for (let i = order.length - 1; i >= 0; i--) {
+    const p = order[i]
+    p.total = p.kids.reduce((n, k) => n + 1 + k.total, 0)
+  }
+  tops.sort(byName)
+  const byCode = new Map<string, Person>()
+  for (const p of byId.values()) byCode.set(p.ecode.toUpperCase(), p)
+  return { byId, byCode, tops, people: order }
+}
+
+function readFocus() {
+  return new URLSearchParams(window.location.search).get('e')?.toUpperCase() ?? TOP
+}
+
+export default function OrgChart() {
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [focus, setFocus] = useState<string>(readFocus)
+  const [faces, setFaces] = useState<Record<string, string>>({})
+  const asked = useRef(new Set<string>())
+
+  useEffect(() => {
+    let alive = true
+    supabase.rpc('org_chart').then(({ data, error }) => {
+      if (!alive) return
+      if (error) setErr(error.message)
+      else setRows((data ?? []) as Row[])
+    })
+    return () => { alive = false }
+  }, [])
+
+  useEffect(() => {
+    const pop = () => setFocus(readFocus())
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
+
+  const org = useMemo(() => (rows ? build(rows) : null), [rows])
+  const fit = useColumns()
+
+  const go = useCallback((code: string) => {
+    setFocus(code)
+    const url = code === TOP ? '/org' : `/org?e=${encodeURIComponent(code)}`
+    window.history.pushState(null, '', url)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [])
+
+  const me = focus === TOP ? null : org?.byCode.get(focus) ?? null
+  const chain = useMemo(() => {
+    const up: Person[] = []
+    for (let p = me?.parent ?? null; p && up.length < 40; p = p.parent) up.unshift(p)
+    return up
+  }, [me])
+  const team = me ? me.kids : org?.tops ?? []
+
+  // Photos for the cards on screen only, so the tree itself stays a few KB.
+  useEffect(() => {
+    const want = [...chain, ...(me ? [me] : []), ...team].filter(p => p.has_photo && !asked.current.has(p.id)).map(p => p.id).slice(0, 60)
+    if (!want.length) return
+    want.forEach(id => asked.current.add(id))
+    supabase.rpc('org_faces', { p_ids: want }).then(({ data }) => {
+      if (!data?.length) return
+      setFaces(f => { const n = { ...f }; for (const r of data as { id: string; avatar: string }[]) n[r.id] = r.avatar; return n })
+    })
+  }, [chain, me, team])
+
+  useEffect(() => { document.title = me ? `${me.full_name} · Org chart` : 'Org chart · Cyra' }, [me])
+
+  return (
+    <div className="org">
+      <header className="org-bar">
+        <a className="icon-btn" href="/" aria-label="Back to the portal"><ArrowLeft size={18} /></a>
+        <div className="org-title">
+          <Network size={18} aria-hidden />
+          <span>Organisation</span>
+          {org && <span className="org-count">{org.people.length.toLocaleString('en-IN')} people</span>}
+        </div>
+        <ThemeToggle />
+      </header>
+
+      <main className="org-main">
+        <div className="org-tools">
+          {org && <Finder people={org.people} onPick={p => go(p.ecode.toUpperCase())} />}
+        </div>
+
+        {err && <p className="org-note">The chart could not load: {err}</p>}
+        {!org && !err && <p className="org-note"><Loader2 className="spin" size={18} /> Loading the organisation…</p>}
+
+        {org && (
+          <div className="org-canvas">
+            {focus !== TOP && (
+              <button className="org-top" onClick={() => go(TOP)}><ArrowUp size={14} /> Back to Top</button>
+            )}
+            {focus !== TOP && !me && <p className="org-note">Nobody on the chart has the code {focus}.</p>}
+
+            {/* The chain above the person in focus, small, one under another. */}
+            {chain.map(p => (
+              <div className="org-step" key={p.id}>
+                <button className="org-mini" onClick={() => go(p.ecode.toUpperCase())}>
+                  <Face p={p} src={faces[p.id]} size="sm" />
+                  <span className="org-mini-text">
+                    <b>{p.full_name}</b>
+                    <span>{p.designation ?? '—'}</span>
+                  </span>
+                </button>
+              </div>
+            ))}
+
+            {me ? (
+              <div className="org-step">
+                <Card p={me} src={faces[me.id]} focus onTeam={() => {}} />
+              </div>
+            ) : (
+              <div className="org-step">
+                <div className="org-company">
+                  <span className="org-company-mark">C</span>
+                  <span><b>Cyrix Healthcare</b><span>{org.tops.length} at the top · {org.people.length.toLocaleString('en-IN')} people</span></span>
+                </div>
+              </div>
+            )}
+
+            {team.length > 0 && (
+              <div className="org-team" style={{ ['--cols' as string]: Math.min(team.length, fit) }}>
+                {team.map(p => (
+                  <div className="org-cell" key={p.id}>
+                    <Card p={p} src={faces[p.id]} onTeam={() => go(p.ecode.toUpperCase())} />
+                  </div>
+                ))}
+              </div>
+            )}
+            {me && team.length === 0 && <p className="org-note org-note-small">No one reports to {me.full_name.split(/\s+/)[0]}.</p>}
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}
+
+// Three cards a row on a computer, two on a tablet, one on a phone.
+function useColumns() {
+  const pick = () => (window.innerWidth >= 960 ? 3 : window.innerWidth >= 620 ? 2 : 1)
+  const [n, setN] = useState(pick)
+  useEffect(() => {
+    const r = () => setN(pick())
+    window.addEventListener('resize', r)
+    return () => window.removeEventListener('resize', r)
+  }, [])
+  return n
+}
+
+function Face({ p, src, size }: { p: Person; src?: string; size?: 'sm' | 'lg' }) {
+  const t = tintOf(p.department ?? p.function_name)
+  const cls = `org-face ${size ? `org-face-${size}` : ''}`
+  if (src) return <img className={cls} src={src} alt="" loading="lazy" draggable={false} />
+  return <span className={cls} style={{ background: TINTS[t], color: INKS[t] }} aria-hidden>{initialsOf(p.full_name)}</span>
+}
+
+function Card({ p, src, focus, onTeam }: { p: Person; src?: string; focus?: boolean; onTeam: () => void }) {
+  const [info, setInfo] = useState(false)
+  return (
+    <article className={focus ? 'org-card org-card-focus' : 'org-card'}>
+      <div className="org-card-head">
+        <Face p={p} src={src} size={focus ? 'lg' : undefined} />
+        <div className="org-card-text">
+          <b>{p.full_name}</b>
+          <span>{p.designation ?? '—'}</span>
+          <small>{p.location ?? ''}</small>
+        </div>
+        <div className="org-stats">
+          <span className="org-stat org-stat-direct" title="Report directly">
+            <b>{p.kids.length}</b><Users size={12} aria-label="direct reports" />
+          </span>
+          <span className="org-stat org-stat-all" title="Whole team, every level">
+            <b>{p.total}</b><Network size={12} aria-label="whole team" />
+          </span>
+        </div>
+      </div>
+      {info && (
+        <dl className="org-info">
+          <dt>Code</dt><dd>{p.ecode}</dd>
+          <dt>Department</dt><dd>{p.department ?? '—'}</dd>
+          <dt>Function</dt><dd>{p.function_name ?? '—'}</dd>
+          <dt>Location</dt><dd>{p.location ?? '—'}</dd>
+          <dt>Reports to</dt><dd>{p.parent ? p.parent.full_name : '—'}</dd>
+        </dl>
+      )}
+      <footer className="org-card-foot">
+        {!focus && p.kids.length > 0
+          ? <button className="org-link" onClick={onTeam}><Users size={13} /> View Team ({p.kids.length})</button>
+          : <span className="org-foot-note">{focus ? `${p.kids.length} direct · ${p.total} in the whole team` : ''}</span>}
+        <button className="org-link org-link-quiet" onClick={() => setInfo(v => !v)}>{info ? 'Less' : 'Details'}</button>
+      </footer>
+    </article>
+  )
+}
+
+function Finder({ people, onPick }: { people: Person[]; onPick: (p: Person) => void }) {
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [at, setAt] = useState(0)
+  const box = useRef<HTMLInputElement>(null)
+
+  // "/" jumps to the search box, as on most sites.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') { e.preventDefault(); box.current?.focus() }
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
+
+  const hits = useMemo(() => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    if (!words.length) return []
+    const scored: { p: Person; s: number }[] = []
+    for (const p of people) {
+      const name = p.full_name.toLowerCase()
+      const hay = `${name} ${p.ecode.toLowerCase()} ${(p.designation ?? '').toLowerCase()} ${(p.location ?? '').toLowerCase()} ${(p.department ?? '').toLowerCase()}`
+      if (!words.every(w => hay.includes(w))) continue
+      const s = p.ecode.toLowerCase() === words[0] ? 0 : name.startsWith(words[0]) ? 1 : name.includes(` ${words[0]}`) ? 2 : 3
+      scored.push({ p, s })
+    }
+    return scored.sort((a, b) => a.s - b.s || a.p.full_name.localeCompare(b.p.full_name)).slice(0, 8).map(x => x.p)
+  }, [q, people])
+
+  const pick = (p: Person) => { onPick(p); setQ(''); setOpen(false); box.current?.blur() }
+
+  return (
+    <div className="org-search">
+      <input
+        ref={box}
+        value={q}
+        placeholder="Search by name, code, role or place"
+        aria-label="Search the organisation"
+        onChange={e => { setQ(e.target.value); setOpen(true); setAt(0) }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setAt(i => Math.min(i + 1, hits.length - 1)) }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setAt(i => Math.max(i - 1, 0)) }
+          else if (e.key === 'Enter' && hits[at]) pick(hits[at])
+          else if (e.key === 'Escape') { setQ(''); box.current?.blur() }
+        }}
+      />
+      {q ? <button className="org-search-icon" onClick={() => setQ('')} aria-label="Clear"><X size={16} /></button>
+         : <Search className="org-search-icon" size={16} aria-hidden />}
+      {open && q.trim() && (
+        <ul className="org-hits" role="listbox">
+          {hits.length === 0 && <li className="org-hit-none">No one matches “{q.trim()}”.</li>}
+          {hits.map((p, i) => (
+            <li key={p.id} role="option" aria-selected={i === at}>
+              <button className={i === at ? 'org-hit on' : 'org-hit'} onMouseDown={e => e.preventDefault()} onClick={() => pick(p)} onMouseEnter={() => setAt(i)}>
+                <span className="org-hit-text">
+                  <b>{p.full_name}</b>
+                  <span>{[p.designation, p.location].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="org-hit-code">{p.ecode}</span>
+                <ChevronRight size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

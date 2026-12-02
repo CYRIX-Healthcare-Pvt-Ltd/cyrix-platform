@@ -13,6 +13,7 @@ import { dropPush } from './lib/push'
 import ForgotPassword from './ForgotPassword'
 import DeviceGate from './DeviceGate'
 import Ops from './Ops'
+import OrgChart from './OrgChart'
 import { deviceCheck, sessionIdOf, sessionState, type DeviceCheck } from './lib/session'
 import type { Session } from '@supabase/supabase-js'
 import {
@@ -148,6 +149,8 @@ export default function App() {
   }
   // /ops is the portal's own page, not a module behind a rewrite (KPI 0227): it answers only to Ops admins.
   if (window.location.pathname.replace(/\/+$/, '') === '/ops') return <Ops />
+  // /org: the whole organisation for anyone signed in, reached by its address or five taps on the Cyra mark (KPI 0321).
+  if (window.location.pathname.replace(/\/+$/, '') === '/org') return <OrgChart />
   return <Portal />
 }
 
