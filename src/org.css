@@ -1,0 +1,156 @@
+/* app.cyrix.in/org — see OrgChart.tsx. Colours come from the portal's ink ramp so dark mode follows for free. */
+.org {
+  --line: var(--ink-300);
+  --teal: #0d9488;
+  --amber: #d97706;
+  --gap-x: 22px;
+  --gap-y: 26px;
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--ink-900);
+  font-family: var(--sans);
+}
+.org-bar {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 16px;
+  background: color-mix(in srgb, var(--white) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ink-200);
+}
+.org-title { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; flex: 1; min-width: 0; }
+.org-count { font-weight: 400; color: var(--ink-500); font-size: 0.85rem; white-space: nowrap; }
+.org-main { max-width: 1040px; margin: 0 auto; padding: 1rem 16px 4rem; }
+.org-tools { display: flex; justify-content: flex-start; margin-bottom: 1.25rem; }
+.org-note { display: flex; align-items: center; gap: 0.5rem; justify-content: center; color: var(--ink-500); margin: 2rem 0; }
+.org-note-small { margin: 0.5rem 0 0; font-size: 0.85rem; }
+
+/* Search, top left as in the reference. */
+.org-search { position: relative; width: min(340px, 100%); }
+.org-search input {
+  width: 100%; box-sizing: border-box;
+  padding: 0.6rem 2.2rem 0.6rem 0.9rem;
+  border: 1px solid var(--ink-200); border-radius: 10px;
+  background: var(--white); color: var(--ink-900);
+  font: inherit; font-size: 0.9rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+.org-search input:focus { outline: 2px solid color-mix(in srgb, var(--teal) 45%, transparent); border-color: var(--teal); }
+.org-search-icon { position: absolute; right: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--ink-500); background: none; border: 0; padding: 0; cursor: pointer; display: grid; }
+.org-hits {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 4;
+  list-style: none; margin: 0; padding: 0.3rem;
+  background: var(--white); border: 1px solid var(--ink-200); border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+.org-hit {
+  width: 100%; display: flex; align-items: center; gap: 0.5rem; text-align: left;
+  padding: 0.5rem 0.6rem; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.org-hit.on { background: var(--ink-100); }
+.org-hit-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.org-hit-text b { font-weight: 600; font-size: 0.88rem; }
+.org-hit-text span { font-size: 0.75rem; color: var(--ink-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-hit-code { font-size: 0.72rem; color: var(--ink-500); font-variant-numeric: tabular-nums; }
+.org-hit-none { padding: 0.6rem; font-size: 0.85rem; color: var(--ink-500); }
+
+/* The tree. Each step hangs a line down to the next; the team grid carries a bus across its top. */
+.org-canvas { display: flex; flex-direction: column; align-items: center; }
+.org-top {
+  display: inline-flex; align-items: center; gap: 0.3rem; margin-bottom: 0.75rem;
+  border: 0; background: none; color: var(--teal); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+}
+.org-step { position: relative; padding-bottom: var(--gap-y); display: flex; justify-content: center; width: 100%; }
+.org-step::after { content: ''; position: absolute; left: 50%; bottom: 0; height: var(--gap-y); width: 1px; background: var(--line); }
+.org-canvas > .org-step:last-child { padding-bottom: 0; }
+.org-canvas > .org-step:last-child::after,
+.org-canvas > .org-step:has(+ .org-note)::after { display: none; }
+
+.org-mini {
+  display: flex; align-items: center; gap: 0.55rem; text-align: left;
+  padding: 0.45rem 0.8rem 0.45rem 0.5rem; max-width: 280px;
+  background: var(--white); border: 1px solid var(--ink-200); border-radius: 10px;
+  color: inherit; font: inherit; cursor: pointer;
+  transition: border-color 150ms ease, transform 150ms ease;
+}
+.org-mini:hover { border-color: var(--teal); }
+.org-mini:active { transform: scale(0.98); }
+.org-mini-text { display: flex; flex-direction: column; min-width: 0; }
+.org-mini-text b { font-size: 0.82rem; font-weight: 600; }
+.org-mini-text span { font-size: 0.72rem; color: var(--ink-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.org-company {
+  display: flex; align-items: center; gap: 0.7rem; padding: 0.7rem 1.1rem 0.7rem 0.7rem;
+  background: var(--white); border: 1px solid var(--ink-200); border-radius: 12px;
+}
+.org-company > span:last-child { display: flex; flex-direction: column; }
+.org-company b { font-weight: 700; }
+.org-company span span { font-size: 0.78rem; color: var(--ink-500); }
+.org-company-mark {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--red-600); color: #fff; font-weight: 800;
+}
+
+.org-team {
+  position: relative; width: 100%;
+  display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: var(--gap-y) var(--gap-x); padding-top: var(--gap-y);
+}
+.org-team::before {
+  content: ''; position: absolute; top: 0; height: 1px; background: var(--line);
+  left: calc((100% - (var(--cols) - 1) * var(--gap-x)) / var(--cols) / 2);
+  right: calc((100% - (var(--cols) - 1) * var(--gap-x)) / var(--cols) / 2);
+}
+.org-cell { position: relative; min-width: 0; }
+.org-cell::before { content: ''; position: absolute; left: 50%; top: calc(-1 * var(--gap-y)); height: var(--gap-y); width: 1px; background: var(--line); }
+
+.org-card {
+  height: 100%; box-sizing: border-box; display: flex; flex-direction: column;
+  background: var(--white); border: 1px solid var(--ink-200); border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  animation: org-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.org-card-focus { width: min(420px, 100%); box-shadow: 0 8px 24px rgb(0 0 0 / 0.08); border-color: color-mix(in srgb, var(--teal) 40%, var(--ink-200)); }
+.org-card-head { display: flex; align-items: center; gap: 0.65rem; padding: 0.75rem 0.8rem 0.5rem; }
+.org-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.org-card-text b { font-size: 0.88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-card-text span { font-size: 0.75rem; color: var(--ink-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-card-text small { font-size: 0.68rem; color: var(--ink-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-card-focus .org-card-text b { font-size: 1rem; }
+
+.org-stats { display: flex; gap: 0.55rem; }
+.org-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.org-stat b { font-size: 0.85rem; font-weight: 700; }
+.org-stat-direct { color: var(--teal); }
+.org-stat-all { color: var(--amber); }
+
+.org-info {
+  display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0 0.8rem 0.4rem;
+  padding: 0.55rem 0.65rem; border-radius: 8px; background: var(--ink-50); font-size: 0.75rem;
+}
+.org-info dt { color: var(--ink-500); }
+.org-info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+.org-card-foot {
+  margin-top: auto; display: flex; justify-content: space-between; align-items: center;
+  padding: 0.4rem 0.8rem 0.55rem; border-top: 1px solid var(--ink-100);
+}
+.org-link {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  border: 0; background: none; padding: 0.2rem 0; color: var(--teal);
+  font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer;
+}
+.org-link:hover { text-decoration: underline; }
+.org-link-quiet { color: var(--ink-500); font-weight: 500; }
+
+.org-face {
+  width: 2.4rem; height: 2.4rem; flex: none; border-radius: 50%; object-fit: cover;
+  display: grid; place-items: center; font-size: 0.8rem; font-weight: 600;
+}
+.org-face-sm { width: 1.8rem; height: 1.8rem; font-size: 0.65rem; }
+.org-face-lg { width: 3rem; height: 3rem; font-size: 0.95rem; }
+
+@keyframes org-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .org-card { animation: none; } }
+
+.org-foot-note { font-size: 0.72rem; color: var(--ink-500); }
