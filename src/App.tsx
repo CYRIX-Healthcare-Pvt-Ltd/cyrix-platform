@@ -536,10 +536,7 @@ function Portal() {
         {modules && modules.length > 0 && (
           <Tiles uid={me?.id} saved={me?.tiles ?? null} savedLayout={me?.layout ?? null} arriving={arriving} openCyra={openCyra} items={(digestDesk
             ? [...modules, { code: 'digest', name: 'Cyrix Digest', description: 'Post news, meetings and polls', path: '/kpi/digest', icon: 'Newspaper', sort_order: 999, is_active: true }]
-            : modules).concat(me?.ecode === 'E9999'
-              // Cyrix PI (Purchase), test login first (the user, 2 Dec); same tab like the others, the app keeps its own users.
-              ? [{ code: 'purchase', name: 'Procurement Hub', description: 'Cyrix PI', path: '/purchase/', icon: 'ShoppingCart', sort_order: 998, is_active: true }]
-              : [])} />
+            : modules)} />
         )}
 
         {/* Company news and meetings, under the tiles (KPI 0163). */}
