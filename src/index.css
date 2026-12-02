@@ -1034,7 +1034,7 @@ body {
   .tiles.cols-4 .tile, .tiles.cols-5 .tile { padding: 1rem; gap: 0.75rem; }
   /* More to a row, smaller name and icon (the user, 2 Dec); a long name wraps inside the tile, never past it. */
   .tile-body { flex: 1 1 auto; }
-  .tile-name { overflow-wrap: anywhere; }
+  .tile-name { overflow-wrap: normal; word-break: normal; hyphens: auto; } /* whole words; a word too long for the tile breaks with a hyphen (the user, 2 Dec: "Procuremen t Hub") */
   .tiles.cols-4 .tile-name { font-size: 0.92rem; line-height: 1.25; }
   .tiles.cols-4 .tile-icon { width: 2.4rem; height: 2.4rem; border-radius: 10px; }
   .tiles.cols-5 .tile { padding: 0.85rem; gap: 0.6rem; }
