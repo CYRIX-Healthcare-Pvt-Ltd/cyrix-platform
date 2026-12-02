@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
+import { useTileLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
 
 /**
@@ -575,6 +576,8 @@ function Tiles({ uid, saved, items, arriving, openCyra }: { uid: string | undefi
   const grid = useRef<HTMLDivElement>(null)
   const { editing, live, lifted, bind, begin, finish } = useArrange(sorted.map(m => m.code), save, grid)
   const status = useTileStatus(uid)
+  // Per row and each tile's size, on a computer (the user, 2 Dec): chosen in Arrange.
+  const { cols, sizeOf, setCols, setSize, changed, resetLayout } = useTileLayout(uid)
   const shown = live.map(c => sorted.find(m => m.code === c)).filter((m): m is Module => !!m)
   // Their first tile, loaded ahead while the page is idle (the user, 23 Nov: "faster opening").
   const first = shown[0]?.path
@@ -590,16 +593,17 @@ function Tiles({ uid, saved, items, arriving, openCyra }: { uid: string | undefi
   }
   return (
     <>
-      <div ref={grid} className={`tiles${arriving && !editing ? ' arrive' : ''}${editing ? ' editing' : ''}`}>
+      <div ref={grid} className={`tiles cols-${cols}${arriving && !editing ? ' arrive' : ''}${editing ? ' editing' : ''}`}>
         {shown.map((m, i) => {
           const Icon = (m.icon && ICONS[m.icon]) || LayoutGrid
           // On a phone the tiles go two to a row; with an odd count KPI takes a row of its own
           // (the user, 24 Oct), or the first tile for somebody without KPI.
+          const size = sizeOf(m.code)
           const wide = shown.length % 2 === 1 && m.code === (shown.find(x => x.code === 'kpi') ?? shown[0]).code
           const st = status[m.code]
           const b = bind(m.code, () => { if (m.code === 'cyra') void openCyra(); else window.location.href = m.path })
           return (
-            <a key={m.code} className={`tile${wide ? ' wide' : ''}${lifted === m.code ? ' lifted' : ''}`} data-module={m.code} href={m.path}
+            <a key={m.code} className={`tile sz-${size}${wide ? ' wide' : ''}${lifted === m.code ? ' lifted' : ''}`} data-module={m.code} href={m.path}
               style={{ '--i': i } as CSSProperties} draggable={false} {...b}
               // A pointer resting on a tile, a finger landing on it, or focus reaching it: start loading that module.
               onPointerEnter={() => warmModule(m.path)} onFocus={() => warmModule(m.path)}
@@ -616,6 +620,14 @@ function Tiles({ uid, saved, items, arriving, openCyra }: { uid: string | undefi
                 {m.description && <span className="tile-desc">{m.description}</span>}
               </span>
               <ArrowRight className="tile-go" size={17} />
+              {editing && (
+                <span role="switch" tabIndex={0} aria-checked={size === 'w'} className={`tile-size${size === 'w' ? ' on' : ''}`} aria-label="Wide"
+                  onPointerDown={e => e.stopPropagation()}
+                  onClick={e => { e.preventDefault(); e.stopPropagation(); setSize(m.code, size === 'w' ? 'l' : 'w') }}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setSize(m.code, size === 'w' ? 'l' : 'w') } }}>
+                  Wide
+                </span>
+              )}
             </a>
           )
         })}
@@ -625,8 +637,17 @@ function Tiles({ uid, saved, items, arriving, openCyra }: { uid: string | undefi
         <div className="tiles-bar" data-tiles-ctl>
           <p className="tiles-hint" role="status">{hint}</p>
           <span className="tiles-ctl">
+            {editing && (
+              <span className="tiles-cols" role="radiogroup" aria-label="Per row">
+                <span className="tiles-cols-word">Per row</span>
+                {([3, 4, 5] as const).map(n => (
+                  <button key={n} type="button" role="radio" aria-checked={cols === n} className={cols === n ? 'on' : undefined} onClick={() => setCols(n)}>{n}</button>
+                ))}
+              </span>
+            )}
             {failed && !editing && <button className="link-btn" onClick={retry}>Try again</button>}
-            {editing && order.length > 0 && <button className="link-btn quiet" onClick={() => { finish(false); void reset() }}>Reset to default</button>}
+            {/* Also puts Per row and Wide back (the user, 2 Dec: "reset to default not working"). */}
+            {editing && (order.length > 0 || changed) && <button className="link-btn quiet" onClick={() => { finish(false); resetLayout(); if (order.length > 0) void reset() }}>Reset to default</button>}
             {editing
               ? <button className="pill-btn solid" onClick={() => finish(true)}>Done</button>
               : <button className="pill-btn" onClick={startArranging} title="Put your tiles in the order you use them">Arrange</button>}
