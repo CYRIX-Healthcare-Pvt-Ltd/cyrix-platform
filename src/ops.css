@@ -233,3 +233,8 @@
 .ops-maint-ask { margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: rgb(217 119 6 / 0.08); display: grid; gap: 0.4rem; }
 .ops-maint-ask p { margin: 0; }
 .ops-maint-err { margin: 0.4rem 0 0; color: #ce2434; font-size: 0.85rem; }
+
+/* Database connections per hour (ConnChart). Red when scheduled runs failed in that hour. */
+.ops-conn { fill: var(--ink-500); opacity: 0.55; }
+.ops-conn-bad { fill: var(--bad, #c0392b); opacity: 0.85; }
+.ops-bars rect:hover { opacity: 1; }
