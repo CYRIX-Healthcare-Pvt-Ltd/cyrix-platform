@@ -162,6 +162,8 @@ interface InfraData {
     render: { name: string; type: string; suspended: boolean; plan: string | null; region: string | null; instances: number | null }[] | null
   }
 }
+/** One hour of database connections: the busiest moment, and the scheduled runs that failed in it (KPI 0324 ops_conn_history). */
+interface ConnPoint { at: string; used: number; active: number; max: number; samples: number; cron_failed: number }
 interface DbData {
   version: string; started: string; size_bytes: number; max_connections: number
   connections: Record<string, number>; cache_hit_pct: number | null
@@ -316,6 +318,7 @@ export default function Ops() {
   const [security, setSecurity] = useState<Part<SecurityData>>({ state: 'loading' })
   const [infra, setInfra] = useState<Part<InfraData>>({ state: 'loading' })
   const [db, setDb] = useState<Part<DbData>>({ state: 'loading' })
+  const [conn, setConn] = useState<Part<ConnPoint[]>>({ state: 'loading' })
   const [cron, setCron] = useState<Part<CronJob[]>>({ state: 'loading' })
   const [browserMs, setBrowserMs] = useState<number | null>(null)
   const [app, setApp] = useState('all')
@@ -347,7 +350,7 @@ export default function Ops() {
         () => keep(fn)({ state: 'failed', error: 'Could not reach the database' }))
 
     if (reset) {
-      for (const fn of [setOverview, setUptime, setDaily, setOnline, setMaint, setUpstream, setHealth, setDeploys, setChanges, setErrors, setAppErrors, setAi, setPulse, setAiApps, setSecurity, setInfra, setDb, setCron] as
+      for (const fn of [setOverview, setUptime, setDaily, setOnline, setMaint, setUpstream, setHealth, setDeploys, setChanges, setErrors, setAppErrors, setAi, setPulse, setAiApps, setSecurity, setInfra, setDb, setConn, setCron] as
                        React.Dispatch<React.SetStateAction<Part<unknown>>>[]) fn({ state: 'loading' })
     }
     const jobs: PromiseLike<unknown>[] = [
@@ -379,6 +382,7 @@ export default function Ops() {
         rpc(setSecurity, 'ops_security', {}),
         api<InfraData>('infra', d).then(keep(setInfra)),
         rpc(setDb, 'ops_db', {}),
+        rpc(setConn, 'ops_conn_history', { p_hours: 72 }),
         browserToDb().then(ms => { if (ms !== null) setBrowserMs(ms) }),
         supabase.from('app_settings').select('value').eq('key', 'usd_inr').maybeSingle().then(r => {
           const v = Number(r.data?.value)
@@ -527,7 +531,7 @@ export default function Ops() {
               </div>
             ) : <SecurityPanel security={sc.security} />}
             <CronPanel cron={cron} />
-            <InfraPanel infra={infra} db={db} pulse={pulse} browserMs={browserMs} />
+            <InfraPanel infra={infra} db={db} conn={conn} pulse={pulse} browserMs={browserMs} />
             <ChangesPanel changes={sc.changes} deploys={sc.deploys} />
           </>
         )}
@@ -640,7 +644,16 @@ function attentionFlags(health: Part<HealthData>, uptime: Part<Uptime>, errors: 
   const out: Flag[] = []
   // A scheduled job that keeps failing (KPI 0300). Three in a day, or its latest run failed.
   if (cron.state === 'ok') {
-    for (const j of cron.data.filter(j => j.active && (j.failed_24h >= 3 || j.last_status === 'failed'))) {
+    const failing = cron.data.filter(j => j.active && (j.failed_24h >= 3 || j.last_status === 'failed'))
+    // Many jobs failing with "connection failed" is one fault, not several: the database was full or restarting.
+    const cantConnect = failing.filter(j => /connection failed/i.test(j.last_error ?? ''))
+    const lump = cantConnect.length >= 3
+    if (lump) {
+      const runs = cantConnect.reduce((n, j) => n + j.failed_24h, 0)
+      out.push({ level: 'bad', text: `${cantConnect.length} scheduled jobs could not connect (${runs} runs in 24 h)`,
+                 detail: 'Mail, push and uptime checks skipped runs. Usually the database ran out of connections: see the chart under Infrastructure.', href: '#infra' })
+    }
+    for (const j of failing.filter(j => !lump || !cantConnect.includes(j))) {
       out.push({ level: 'warn', text: `Scheduled job ${j.name} is failing`,
                  detail: `${j.failed_24h} of ${j.runs_24h} runs failed in 24 h${j.last_error ? ` · ${j.last_error}` : ''}`, href: '#cron' })
     }
@@ -1746,7 +1759,37 @@ function computeRows(i: InfraData | null, d: DbData | null, p: PulseData | null)
   return rows
 }
 
-function InfraPanel({ infra, db, pulse, browserMs }: { infra: Part<InfraData>; db: Part<DbData>; pulse: Part<PulseData>; browserMs: number | null }) {
+/**
+ * Database connections over the last 72 hours, one bar per hour at its busiest, against the limit. A bar turns red when
+ * scheduled jobs failed in that hour: on 3 Dec 2026 they failed only in office hours, and this is how to see whether the
+ * peak touched max_connections.
+ */
+function ConnChart({ points }: { points: ConnPoint[] }) {
+  const [hover, setHover] = useState<number | null>(null)
+  const max = Math.max(1, ...points.map(p => p.max))
+  const shown = points[hover ?? points.length - 1]
+  const hour = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })
+  const w = 100 / points.length
+  const peak = Math.max(...points.map(p => p.used))
+  return (
+    <figure className="ops-bars">
+      <figcaption><span>Connections per hour, peak of each hour, last 72 hours</span>
+        <span className="ops-bars-read">{hour(shown.at)}: <strong>{shown.used} of {shown.max}</strong>{shown.cron_failed > 0 && ` · ${shown.cron_failed} scheduled runs failed`}</span></figcaption>
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={`Database connections per hour, peak ${peak} of ${max}`}
+           onMouseLeave={() => setHover(null)}>
+        {points.map((p, i) => {
+          const h = (p.used / max) * 36
+          return <rect key={p.at} x={i * w + w * 0.1} width={w * 0.8} y={38 - h} height={h}
+                       className={p.cron_failed > 0 ? 'ops-conn-bad' : 'ops-conn'} onMouseEnter={() => setHover(i)} />
+        })}
+        <line x1="0" x2="100" y1={38 - (0.8 * 36)} y2={38 - (0.8 * 36)} className="ops-line-cursor" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className="ops-bars-x"><span>{hour(points[0].at)}</span><span>dotted line = 80% of the limit · red = scheduled runs failed</span><span>now</span></div>
+    </figure>
+  )
+}
+
+function InfraPanel({ infra, db, conn, pulse, browserMs }: { infra: Part<InfraData>; db: Part<DbData>; conn: Part<ConnPoint[]>; pulse: Part<PulseData>; browserMs: number | null }) {
   const i = infra.state === 'ok' ? infra.data : null
   const d = db.state === 'ok' ? db.data : null
   const p = pulse.state === 'ok' ? pulse.data : null
@@ -1771,6 +1814,8 @@ function InfraPanel({ infra, db, pulse, browserMs }: { infra: Part<InfraData>; d
           { label: 'Last restart', value: ago(d.started) },
         ] : []),
       ]} />
+      {conn.state === 'ok' && conn.data.length > 1 && <ConnChart points={conn.data} />}
+      {conn.state === 'off' && <p className="ops-note">The connections chart needs KPI migration 0324 (ops/apply-0324.sql).</p>}
       <div className="ops-table-wrap">
         <table className="ops-table">
           <caption>Compute: what each part runs on</caption>
