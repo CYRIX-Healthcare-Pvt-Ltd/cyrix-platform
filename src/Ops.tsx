@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import CyraMark from './CyraMark'
 import OpsNav from './OpsNav'
+import Switcher, { GoToButton, useSwitcherKey } from './Switcher'
 import ThemeToggle from './ThemeToggle'
 import { supabase } from './lib/supabase'
 import { saveBlob, writeBook, type XlsxSheet } from './lib/xlsx'
@@ -298,6 +299,10 @@ function fillDays(days: number, values: Map<string, number>) {
 
 export default function Ops() {
   const [allowed, setAllowed] = useState<boolean | null>(null)
+  /** Ctrl+K / ⌘K: jump to a section or another app (shared kit, 4 Dec 2026). */
+  const [switcher, setSwitcher] = useState(false)
+  useSwitcherKey(setSwitcher)
+  useEffect(() => { document.title = 'Cyra · Ops' }, [])
   const [days, setDays] = useState<Days>(30)
   const [updated, setUpdated] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -470,8 +475,15 @@ export default function Ops() {
       {/* The portal's own bar: the Cyra. mark at the left (back to the tiles), the theme switch at the right. */}
       <header className="bar">
         <a href="/" className="ops-back" title="Back to your modules"><CyraMark /></a>
-        <ThemeToggle />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+          <GoToButton onOpen={() => setSwitcher(true)} />
+          <ThemeToggle />
+        </div>
       </header>
+      {switcher && (
+        <Switcher here="Ops" onClose={() => setSwitcher(false)}
+          places={allowed ? SECTIONS.map(([id, name]) => ({ id, label: name, go: () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) })) : []} />
+      )}
 
       <div className="ops-layout">
       {allowed && <OpsNav sections={SECTIONS} />}

@@ -1155,3 +1155,36 @@ body {
   font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
 }
 .photo-nudge-go:disabled { opacity: 0.6; }
+
+/* Ctrl+K switcher and the top bar's Go-to box (Switcher.tsx, shared kit v3, 4 Dec 2026). */
+.kit-goto {
+  display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; width: 13rem; padding: 0 0.7rem; margin-right: 0.5rem;
+  border: 1px solid var(--ink-200); border-radius: 0.6rem; background: var(--ink-100); color: var(--ink-500);
+  font: inherit; font-size: 0.85rem; cursor: pointer; white-space: nowrap;
+}
+.kit-goto:hover { color: var(--ink-900); }
+.kit-goto-text { flex: 1; text-align: left; }
+.kit-goto kbd, .kit-switch kbd {
+  font: inherit; font-size: 0.625rem; font-weight: 600; padding: 0.05rem 0.35rem; border: 1px solid var(--ink-200);
+  border-radius: 0.25rem; background: var(--white); color: var(--ink-500);
+}
+@media (max-width: 767px) {
+  .kit-goto { width: 2.25rem; padding: 0; justify-content: center; border: 0; background: none; margin-right: 0; }
+  .kit-goto-text, .kit-goto kbd { display: none; }
+}
+.kit-switch { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1rem 0; }
+.kit-switch-scrim { position: absolute; inset: 0; border: 0; background: rgb(0 0 0 / 0.4); cursor: default; }
+.kit-switch-box {
+  position: relative; width: 100%; max-width: 32rem; overflow: hidden; border: 1px solid var(--ink-200);
+  border-radius: 1rem; background: var(--white); box-shadow: 0 30px 60px -15px rgb(0 0 0 / 0.35);
+}
+.kit-switch-input { display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem; border-bottom: 1px solid var(--ink-100); color: var(--ink-500); }
+.kit-switch-input input { flex: 1; height: 3rem; border: 0; background: none; color: var(--ink-900); font: inherit; font-size: 0.9rem; outline: none; }
+.kit-switch ul { list-style: none; margin: 0; padding: 0.375rem; max-height: 50vh; overflow-y: auto; }
+.kit-switch-group { padding: 0.5rem 0.6rem 0.25rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-500); }
+.kit-switch li button {
+  display: block; width: 100%; padding: 0.55rem 0.6rem; border: 0; border-radius: 0.5rem; background: none;
+  font: inherit; font-size: 0.875rem; color: var(--ink-700); text-align: left; cursor: pointer;
+}
+.kit-switch li button.is-on { background: var(--ink-100); color: var(--ink-900); }
+.kit-switch-none { padding: 0.9rem 0.6rem; font-size: 0.85rem; color: var(--ink-500); text-align: center; }

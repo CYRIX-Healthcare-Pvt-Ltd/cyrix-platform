@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type F
 import Logo from './Logo'
 import CyraMark from './CyraMark'
 import ProfileCard from './ProfileCard'
+import Switcher, { GoToButton, useSwitcherKey } from './Switcher'
 import PhotoNudge from './PhotoNudge'
 import ThemeToggle from './ThemeToggle'
 import InstallButton from './InstallButton'
@@ -333,6 +334,9 @@ function SignIn() {
 
 function Portal() {
   const [modules, setModules] = useState<Module[] | null>(null)
+  /** Ctrl+K / ⌘K, or the Go-to box: jump to any app by typing (shared kit, 4 Dec 2026). */
+  const [switcher, setSwitcher] = useState(false)
+  useSwitcherKey(setSwitcher)
   /** Name and photo together: the header shows both, the greeting one. */
   const [me, setMe] = useState<{ full_name: string; avatar: string | null; id: string; ecode: string; mgrId: string | null; tiles: string[] | null; layout: SavedLayout } | null>(null)
   /** HR, SW, IT and Marketing admin logins: no Cyrix Digest on their home page (the user, 10 Oct). */
@@ -477,6 +481,7 @@ function Portal() {
         {/* Who is signed in, shown the same way every module shows it; a press
             opens their basic details (ProfileCard). The name is hidden on a
             phone where the mark and the controls already fill the bar. */}
+        <GoToButton onOpen={() => setSwitcher(true)} />
         {me && <ProfileCard name={me.full_name} avatar={me.avatar} onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
         <ThemeToggle />
         <InstallButton />
@@ -497,6 +502,7 @@ function Portal() {
         </button>
         </div>
       </header>
+      {switcher && <Switcher here="Cyra" known={modules ?? undefined} onClose={() => setSwitcher(false)} />}
 
       <main className={rankOne ? 'portal-main r1' : 'portal-main'}>
         {rankOne && <RankOneDust />}
