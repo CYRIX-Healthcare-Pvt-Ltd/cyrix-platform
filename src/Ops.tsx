@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft, CheckCircle2, XCircle, AlertTriangle, Loader2, RefreshCw, GitCommitHorizontal, Rocket, BellRing, Download, Wrench,
+  CheckCircle2, XCircle, AlertTriangle, Loader2, RefreshCw, GitCommitHorizontal, Rocket, BellRing, Download, Wrench,
 } from 'lucide-react'
-import Logo from './Logo'
+import CyraMark from './CyraMark'
+import OpsNav from './OpsNav'
 import ThemeToggle from './ThemeToggle'
 import { supabase } from './lib/supabase'
 import { saveBlob, writeBook, type XlsxSheet } from './lib/xlsx'
@@ -466,11 +467,14 @@ export default function Ops() {
 
   return (
     <div className="portal ops">
+      {/* The portal's own bar: the Cyra. mark at the left (back to the tiles), the theme switch at the right. */}
       <header className="bar">
-        <a href="/" className="ops-back" title="Back to your modules"><ArrowLeft size={17} /><Logo height={30} /></a>
+        <a href="/" className="ops-back" title="Back to your modules"><CyraMark /></a>
         <ThemeToggle />
       </header>
 
+      <div className="ops-layout">
+      {allowed && <OpsNav sections={SECTIONS} />}
       <main className="ops-main">
         {!allowed ? (
           <p className="empty">This page is for the Ops admins. Ask the SW admin if you need it.</p>
@@ -536,6 +540,7 @@ export default function Ops() {
           </>
         )}
       </main>
+      </div>
     </div>
   )
 }
