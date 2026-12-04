@@ -18,7 +18,7 @@ import { deviceCheck, sessionIdOf, sessionState, type DeviceCheck } from './lib/
 import type { Session } from '@supabase/supabase-js'
 import {
   ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, LayoutGrid, LogOut, ArrowRight, Loader2,
-  Eye, EyeOff, ShoppingCart,
+  Eye, EyeOff, ShoppingCart, BarChart3, FolderKanban,
 } from 'lucide-react'
 import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
@@ -38,8 +38,11 @@ const OrgChart = lazy(() => import('./OrgChart'))
  */
 
 /** The icon names the registry uses, resolved to real components. */
+// Every icon name app_modules uses must be here: a missing one falls back to LayoutGrid, which is how Pulse
+// (BarChart3) and Projects (FolderKanban) came to show the same grid (the user, 4 Dec: "repetitive icons").
 const ICONS: Record<string, typeof ClipboardList> = {
   ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, ShoppingCart,
+  BarChart3, FolderKanban,
 }
 
 /**
