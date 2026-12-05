@@ -126,6 +126,8 @@
         h.classList.toggle('dark', t === 'dark' || (t !== 'light' && mq('(prefers-color-scheme: dark)')))
         // KPI's Digest page frames the portal to preview a draft: no splash there.
         if (/[?&]digest-preview/.test(q)) { s.remove(); window.cyraSplash = { done: function () {} }; return }
+        // Credits opens on black (the held Cyra mark's red dot fills the screen first): no white splash between them.
+        if (/^\/credits\/?$/.test(location.pathname)) { s.style.background = '#08090b'; s.querySelector('.cs-lock').style.visibility = 'hidden'; s.querySelector('.cs-x').style.display = 'none'; h.classList.add('cs-static'); window.cyraSplash = { done: function () { s.remove() } }; h.classList.add('cs-go'); return }
         var seen = false
         try { seen = sessionStorage.getItem('cyra.splash') === '1'; sessionStorage.setItem('cyra.splash', '1') } catch (e) {}
         var animated = (!seen || /[?&]splash/.test(q)) && !mq('(prefers-reduced-motion: reduce)')

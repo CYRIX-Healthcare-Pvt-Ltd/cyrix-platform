@@ -9,6 +9,8 @@
  * wordmark is the same PNG pair the splash uses; CSS shows the one for the
  * theme, in the same frame as the theme switch (see .cyrix-logo in index.css).
  */
+import type React from 'react'
+
 // The org chart's hidden door (the user, 2 Dec: "not as a new tile ... somewhere else like an easter egg"):
 // five quick taps on the mark open app.cyrix.in/org. Each tap must follow the last within 600 ms.
 let taps = 0
@@ -24,18 +26,72 @@ function knock() {
 }
 
 // The Credits page's hidden door (the user, 5 Dec): hold the mark for two seconds.
+// On a phone a held finger is also the browser's cue to select text, show the image menu or start
+// a scroll, and each of those cancels the pointer before two seconds are up (the user, 5 Dec:
+// "long pressed ... nothing came up"). .cyra-mark turns all three off in CSS, and the finger is
+// captured, so a small wobble does not count as leaving. The red dot swells while held, so the
+// person can tell something is happening.
 let holdTimer = 0
-function holdStart() {
+let held: HTMLElement | null = null
+function holdStart(e: React.PointerEvent<HTMLElement>) {
+  if (e.button > 0) return
   window.clearTimeout(holdTimer)
-  holdTimer = window.setTimeout(() => { heldOpen = true; window.location.assign('/credits') }, 2000)
+  held = e.currentTarget
+  try { held.setPointerCapture(e.pointerId) } catch { /* fine without */ }
+  held.classList.add('holding')
+  holdTimer = window.setTimeout(() => {
+    heldOpen = true
+    const dot = held?.querySelector('.cyra-dot')?.getBoundingClientRect()
+    held?.classList.remove('holding')
+    curtain(dot)
+  }, 2000)
 }
-function holdEnd() { window.clearTimeout(holdTimer) }
+/**
+ * The way into Credits (the user, 5 Dec: "make a transition also opening this page"): the red dot
+ * grows from where it sits until it fills the screen, turns to the screening room's black, and the
+ * page opens on that black, where its own ident takes over. Drawn outside React, so it survives
+ * the navigation starting. Reduced motion: a quick fade to black instead.
+ */
+function curtain(dot?: DOMRect) {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const x = dot ? dot.left + dot.width / 2 : 40, y = dot ? dot.top + dot.height / 2 : 30
+  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+  const size = dot ? Math.max(dot.width, 8) : 10
+  const c = document.createElement('div')
+  c.setAttribute('aria-hidden', 'true')
+  Object.assign(c.style, {
+    position: 'fixed', zIndex: '9999', left: `${x - size / 2}px`, top: `${y - size / 2}px`,
+    width: `${size}px`, height: `${size}px`, borderRadius: '50%', background: '#ed1c24', pointerEvents: 'none',
+  })
+  document.body.appendChild(c)
+  const go = () => window.location.assign('/credits')
+  if (still || !c.animate) {
+    Object.assign(c.style, { left: '0', top: '0', width: '100vw', height: '100vh', borderRadius: '0', background: '#08090b' })
+    window.setTimeout(go, 120)
+    return
+  }
+  const k = (2 * r) / size + 2
+  c.animate(
+    [
+      { transform: 'scale(1)', background: '#ed1c24' },
+      { transform: `scale(${k * 0.55})`, background: '#ed1c24', offset: 0.55 },
+      { transform: `scale(${k})`, background: '#08090b' },
+    ],
+    { duration: 750, easing: 'cubic-bezier(0.7, 0, 0.3, 1)', fill: 'forwards' },
+  ).finished.then(go, go)
+}
+
+function holdEnd() {
+  window.clearTimeout(holdTimer)
+  held?.classList.remove('holding')
+  held = null
+}
 
 export default function CyraMark() {
   return (
     <span className="cyra-mark" role="img" aria-label="Cyra by Cyrix" onClick={knock}
-      onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
-      onContextMenu={e => e.preventDefault()}>
+      onPointerDown={holdStart} onPointerUp={holdEnd} onPointerCancel={holdEnd} onLostPointerCapture={holdEnd}
+      onContextMenu={e => e.preventDefault()} onDragStart={e => e.preventDefault()}>
       <svg className="cyra-word" viewBox="5 -71.4 257 72.8" aria-hidden="true">
         <path d="M33.2 1.4L33.2 1.4Q20.2 1.4 12.6-5.9Q5-13.1 5-26.6L5-26.6L5-43.4Q5-56.9 12.6-64.2Q20.2-71.4 33.2-71.4L33.2-71.4Q46.1-71.4 53.2-64.4Q60.2-57.3 60.2-45L60.2-45L60.2-44.4L47.2-44.4L47.2-45.4Q47.2-51.6 43.8-55.6Q40.3-59.6 33.2-59.6L33.2-59.6Q26.2-59.6 22.2-55.3Q18.2-51 18.2-43.6L18.2-43.6L18.2-26.4Q18.2-19.1 22.2-14.8Q26.2-10.4 33.2-10.4L33.2-10.4Q40.3-10.4 43.8-14.5Q47.2-18.5 47.2-24.6L47.2-24.6L47.2-26.4L60.2-26.4L60.2-25Q60.2-12.7 53.2-5.7Q46.1 1.4 33.2 1.4Z" />
         <path d="M98.2 0L85 0L85-24.1L61.2-70L75.9-70L90.7-40L92.5-40L107.3-70L122-70L98.2-24.1L98.2 0Z" />
@@ -45,8 +101,8 @@ export default function CyraMark() {
       </svg>
       <span className="cyra-by" aria-hidden="true">
         <span>by</span>
-        <img className="cyrix-logo-light" src="/brand/cyrix-wordmark.png" alt="" />
-        <img className="cyrix-logo-dark" src="/brand/cyrix-wordmark-white.png" alt="" />
+        <img draggable={false} className="cyrix-logo-light" src="/brand/cyrix-wordmark.png" alt="" />
+        <img draggable={false} className="cyrix-logo-dark" src="/brand/cyrix-wordmark-white.png" alt="" />
       </span>
     </span>
   )
