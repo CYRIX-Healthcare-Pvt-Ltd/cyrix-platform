@@ -25,8 +25,13 @@ import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
 import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
+import { setWishlistUser, wishlistBuild, wishlistOn } from './lib/wishlist'
+import { currentFestival } from './wishlist/festivals'
+import { FestiveBurst, FestiveGreeting, FestiveLights, useFestiveRoot } from './wishlist/Festive'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
 const OrgChart = lazy(() => import('./OrgChart'))
+// Wishlist (built, not live: lib/wishlist.ts). Its own chunk, fetched only on /credits.
+const Credits = lazy(() => import('./wishlist/Credits'))
 
 /**
  * app.cyrix.in — sign in once, then pick a module.
@@ -157,6 +162,8 @@ export default function App() {
   if (window.location.pathname.replace(/\/+$/, '') === '/ops') return <Ops />
   // /org: the whole organisation for anyone signed in, reached by its address or five taps on the Cyra mark (KPI 0321).
   if (window.location.pathname.replace(/\/+$/, '') === '/org') return <Suspense fallback={<Splash />}><OrgChart /></Suspense>
+  // /credits: the hidden Credits page, only off app.cyrix.in and only for the testers (lib/wishlist.ts).
+  if (wishlistBuild && window.location.pathname.replace(/\/+$/, '') === '/credits') return <Suspense fallback={<Splash />}><Credits /></Suspense>
   return <Portal />
 }
 
@@ -423,6 +430,7 @@ function Portal() {
         loadModules(),
       ])
       if (!alive) return
+      if (me.data?.ecode) setWishlistUser(String(me.data.ecode))
       if (me.data?.full_name) {
         setMe({ full_name: me.data.full_name.trim(), avatar: me.data.avatar ?? null, id: String(me.data.id), ecode: String(me.data.ecode ?? ''), mgrId: me.data.reporting_manager_id ?? null, tiles: me.data.tile_order ?? null, layout: me.data.tile_layout ?? null })
       }
@@ -473,9 +481,15 @@ function Portal() {
     return () => { alive = false }
   }, [])
 
+  // Festival look, for the testers only while it is not live (plan doc, section 4).
+  const festival = me && wishlistOn(me.ecode) ? currentFestival() : null
+  useFestiveRoot(festival)
+
   return (
     <div className={rankOne ? 'portal r1' : 'portal'}>
+      {festival && <FestiveBurst f={festival} />}
       <header className="bar">
+        {festival && <FestiveLights />}
         <CyraMark />
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
         {/* Who is signed in, shown the same way every module shows it; a press
@@ -513,6 +527,7 @@ function Portal() {
             one of three large obvious cards. It also answers the question
             the page actually raises — why this person sees three tiles and
             the colleague beside them sees one. */}
+        {festival && <FestiveGreeting f={festival} />}
         <p className="sub">The modules assigned to you.</p>
         {/* The Digest bar and the Rank 1s bar on one row, ranking first (the user, 10 Nov: "2 rows in bad, but need both", "first ranking then digest"). */}
         {/* Both bars together, once the Rank 1s are known, so neither arrives first and pushes the other (the user, 11 Nov). */}
