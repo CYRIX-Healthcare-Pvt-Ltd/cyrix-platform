@@ -41,10 +41,46 @@ function holdStart(e: React.PointerEvent<HTMLElement>) {
   held.classList.add('holding')
   holdTimer = window.setTimeout(() => {
     heldOpen = true
+    const dot = held?.querySelector('.cyra-dot')?.getBoundingClientRect()
     held?.classList.remove('holding')
-    window.location.assign('/credits')
+    curtain(dot)
   }, 2000)
 }
+/**
+ * The way into Credits (the user, 5 Dec: "make a transition also opening this page"): the red dot
+ * grows from where it sits until it fills the screen, turns to the screening room's black, and the
+ * page opens on that black, where its own ident takes over. Drawn outside React, so it survives
+ * the navigation starting. Reduced motion: a quick fade to black instead.
+ */
+function curtain(dot?: DOMRect) {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const x = dot ? dot.left + dot.width / 2 : 40, y = dot ? dot.top + dot.height / 2 : 30
+  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+  const size = dot ? Math.max(dot.width, 8) : 10
+  const c = document.createElement('div')
+  c.setAttribute('aria-hidden', 'true')
+  Object.assign(c.style, {
+    position: 'fixed', zIndex: '9999', left: `${x - size / 2}px`, top: `${y - size / 2}px`,
+    width: `${size}px`, height: `${size}px`, borderRadius: '50%', background: '#ed1c24', pointerEvents: 'none',
+  })
+  document.body.appendChild(c)
+  const go = () => window.location.assign('/credits')
+  if (still || !c.animate) {
+    Object.assign(c.style, { left: '0', top: '0', width: '100vw', height: '100vh', borderRadius: '0', background: '#08090b' })
+    window.setTimeout(go, 120)
+    return
+  }
+  const k = (2 * r) / size + 2
+  c.animate(
+    [
+      { transform: 'scale(1)', background: '#ed1c24' },
+      { transform: `scale(${k * 0.55})`, background: '#ed1c24', offset: 0.55 },
+      { transform: `scale(${k})`, background: '#08090b' },
+    ],
+    { duration: 750, easing: 'cubic-bezier(0.7, 0, 0.3, 1)', fill: 'forwards' },
+  ).finished.then(go, go)
+}
+
 function holdEnd() {
   window.clearTimeout(holdTimer)
   held?.classList.remove('holding')
