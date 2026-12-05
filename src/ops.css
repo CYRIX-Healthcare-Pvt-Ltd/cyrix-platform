@@ -246,11 +246,11 @@
 .kit-rail { display: none; }
 @media (min-width: 1024px) {
   .kit-rail { display: block; position: sticky; top: var(--ops-bar-h); height: calc(100vh - var(--ops-bar-h)); flex: none; width: 4rem; transition: width 200ms ease; z-index: 15; }
-  .kit-rail.is-open { width: 15rem; }
+  .kit-rail.is-open { width: 13rem; }
   .ops-sticky .ops-jump { display: none; }
 }
 .kit-panel {
-  position: absolute; inset: 0 auto 0 0; width: 15rem; box-sizing: border-box; display: flex; flex-direction: column;
+  position: absolute; inset: 0 auto 0 0; width: 13rem; box-sizing: border-box; display: flex; flex-direction: column;
   padding: 0.75rem; background: var(--white); border-right: 1px solid var(--ink-200); transition: width 200ms ease, box-shadow 200ms ease;
 }
 .kit-panel.is-folded { width: 4rem; padding: 0.75rem 0.5rem; }
