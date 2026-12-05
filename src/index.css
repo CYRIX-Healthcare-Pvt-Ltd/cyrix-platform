@@ -451,6 +451,9 @@ body {
 .tile[data-module='workplace'] .tile-icon { background: #a16207; --glow: rgba(161, 98, 7, 0.7); }  /* brown */
 .tile[data-module='ops'] .tile-icon { background: #475569; --glow: rgba(71, 85, 105, 0.7); }  /* slate */
 .tile[data-module='purchase'] .tile-icon { background: #0891b2; --glow: rgba(8, 145, 178, 0.7); }  /* cyan */
+/* Pulse and Projects were the black default with the fallback grid icon (the user, 4 Dec: "repetitive icons"). */
+.tile[data-module='pulse'] .tile-icon { background: #4f46e5; --glow: rgba(79, 70, 229, 0.7); }  /* indigo */
+.tile[data-module='projects'] .tile-icon { background: #c2410c; --glow: rgba(194, 65, 12, 0.7); }  /* burnt orange */
 
 /*
  * Roughly a third of the wheel apart, deliberately.
@@ -768,6 +771,84 @@ body {
   58% { transform: scale(1); }
 }
 
+/* The six that were still, given a motion of their own (the user, 4 Dec: "some without animation on hovering").
+   Same rules as the rest: the icon's own parts move, under the pointer and once on arrival. */
+
+/* Pulse — the bars of the chart grow, shortest to tallest. */
+.tile[data-module='pulse'] .tile-icon svg > * { transform-box: fill-box; transform-origin: bottom; }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='pulse'] .tile-icon svg > :nth-child(n+2) {
+  animation: tile-grow 520ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+:is(.tile:hover, .tiles.arrive .tile)[data-module='pulse'] .tile-icon svg > :nth-child(4) { animation-delay: calc(var(--d, 0ms) + 40ms); }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='pulse'] .tile-icon svg > :nth-child(2) { animation-delay: calc(var(--d, 0ms) + 140ms); }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='pulse'] .tile-icon svg > :nth-child(3) { animation-delay: calc(var(--d, 0ms) + 240ms); }
+@keyframes tile-grow { from { transform: scaleY(0); } }
+
+/* Projects — the board's three cards drop into their columns, one after another. */
+.tile[data-module='projects'] .tile-icon svg > * { transform-box: fill-box; transform-origin: top; }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='projects'] .tile-icon svg > :nth-child(n+2) {
+  animation: tile-drop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+:is(.tile:hover, .tiles.arrive .tile)[data-module='projects'] .tile-icon svg > :nth-child(2) { animation-delay: calc(var(--d, 0ms) + 40ms); }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='projects'] .tile-icon svg > :nth-child(3) { animation-delay: calc(var(--d, 0ms) + 140ms); }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='projects'] .tile-icon svg > :nth-child(4) { animation-delay: calc(var(--d, 0ms) + 240ms); }
+@keyframes tile-drop { from { transform: translateY(-5px) scaleY(0); opacity: 0; } }
+
+/* Workplace — the briefcase is picked up by its handle and set down. */
+:is(.tile:hover, .tiles.arrive .tile)[data-module='workplace'] .tile-icon svg {
+  transform-origin: 50% 10%;
+  animation: tile-lift 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes tile-lift {
+  0%   { transform: translateY(0) rotate(0); }
+  30%  { transform: translateY(-4px) rotate(-6deg); }
+  55%  { transform: translateY(-4px) rotate(4deg); }
+  80%  { transform: translateY(0) rotate(-1deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+
+/* Ops — the gauge's needle sweeps up to the top of the dial and settles back. */
+.tile[data-module='ops'] .tile-icon svg > :nth-child(1) { transform-box: view-box; transform-origin: 12px 14px; }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='ops'] .tile-icon svg > :nth-child(1) {
+  animation: tile-needle 900ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes tile-needle {
+  0%   { transform: rotate(-135deg); }
+  45%  { transform: rotate(25deg); }
+  70%  { transform: rotate(-8deg); }
+  100% { transform: rotate(0); }
+}
+
+/* Procurement Hub — the cart rolls off and comes back, loaded. */
+.tile[data-module='purchase'] .tile-icon { overflow: hidden; }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='purchase'] .tile-icon svg {
+  animation: tile-roll 860ms backwards;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes tile-roll {
+  0%     { transform: translateX(0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4); }
+  40%    { transform: translateX(170%); }
+  40.01% { transform: translateX(-170%); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  100%   { transform: translateX(0); }
+}
+
+/* Cyrix Digest — the headline and the story lines are written in. */
+:is(.tile:hover, .tiles.arrive .tile)[data-module='digest'] .tile-icon svg > :nth-child(n+2) {
+  stroke-dasharray: 10;
+  animation: tile-draw-10 320ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+.tile[data-module='digest'] .tile-icon svg > :nth-child(4) { transform-box: fill-box; transform-origin: left center; }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='digest'] .tile-icon svg > :nth-child(4) {
+  stroke-dasharray: none;  /* the headline box stamps in rather than being drawn */
+  animation: tile-stamp 360ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation-delay: calc(var(--d, 0ms) + 40ms);
+}
+@keyframes tile-stamp { from { transform: scale(0.2); opacity: 0; } }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='digest'] .tile-icon svg > :nth-child(2) { animation-delay: calc(var(--d, 0ms) + 160ms); }
+:is(.tile:hover, .tiles.arrive .tile)[data-module='digest'] .tile-icon svg > :nth-child(3) { animation-delay: calc(var(--d, 0ms) + 280ms); }
+
 /* Arriving: the tiles rise in one after another, each icon playing once. */
 .tiles.arrive .tile {
   animation: tile-in 520ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
@@ -955,6 +1036,8 @@ body {
 .tile[data-module='workplace'] { --tint: 161 98 7; }
 .tile[data-module='ops'] { --tint: 71 85 105; }
 .tile[data-module='purchase'] { --tint: 8 145 178; }
+.tile[data-module='pulse'] { --tint: 79 70 229; }
+.tile[data-module='projects'] { --tint: 194 65 12; }
 .tile:hover { border-color: rgb(var(--tint)); box-shadow: 0 0 0 1px rgb(var(--tint) / 0.35), 0 18px 40px -16px rgb(var(--tint) / 0.6); }
 .tile:hover .tile-go { color: rgb(var(--tint)); }
 
@@ -1072,3 +1155,36 @@ body {
   font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
 }
 .photo-nudge-go:disabled { opacity: 0.6; }
+
+/* Ctrl+K switcher and the top bar's Go-to box (Switcher.tsx, shared kit v3, 4 Dec 2026). */
+.kit-goto {
+  display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; width: 13rem; padding: 0 0.7rem; margin-right: 0.5rem;
+  border: 1px solid var(--ink-200); border-radius: 0.6rem; background: var(--ink-100); color: var(--ink-500);
+  font: inherit; font-size: 0.85rem; cursor: pointer; white-space: nowrap;
+}
+.kit-goto:hover { color: var(--ink-900); }
+.kit-goto-text { flex: 1; text-align: left; }
+.kit-goto kbd, .kit-switch kbd {
+  font: inherit; font-size: 0.625rem; font-weight: 600; padding: 0.05rem 0.35rem; border: 1px solid var(--ink-200);
+  border-radius: 0.25rem; background: var(--white); color: var(--ink-500);
+}
+@media (max-width: 767px) {
+  .kit-goto { width: 2.25rem; padding: 0; justify-content: center; border: 0; background: none; margin-right: 0; }
+  .kit-goto-text, .kit-goto kbd { display: none; }
+}
+.kit-switch { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1rem 0; }
+.kit-switch-scrim { position: absolute; inset: 0; border: 0; background: rgb(0 0 0 / 0.4); cursor: default; }
+.kit-switch-box {
+  position: relative; width: 100%; max-width: 32rem; overflow: hidden; border: 1px solid var(--ink-200);
+  border-radius: 1rem; background: var(--white); box-shadow: 0 30px 60px -15px rgb(0 0 0 / 0.35);
+}
+.kit-switch-input { display: flex; align-items: center; gap: 0.5rem; padding: 0 1rem; border-bottom: 1px solid var(--ink-100); color: var(--ink-500); }
+.kit-switch-input input { flex: 1; height: 3rem; border: 0; background: none; color: var(--ink-900); font: inherit; font-size: 0.9rem; outline: none; }
+.kit-switch ul { list-style: none; margin: 0; padding: 0.375rem; max-height: 50vh; overflow-y: auto; }
+.kit-switch-group { padding: 0.5rem 0.6rem 0.25rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-500); }
+.kit-switch li button {
+  display: block; width: 100%; padding: 0.55rem 0.6rem; border: 0; border-radius: 0.5rem; background: none;
+  font: inherit; font-size: 0.875rem; color: var(--ink-700); text-align: left; cursor: pointer;
+}
+.kit-switch li button.is-on { background: var(--ink-100); color: var(--ink-900); }
+.kit-switch-none { padding: 0.9rem 0.6rem; font-size: 0.85rem; color: var(--ink-500); text-align: center; }

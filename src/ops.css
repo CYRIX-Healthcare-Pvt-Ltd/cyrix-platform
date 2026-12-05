@@ -233,3 +233,63 @@
 .ops-maint-ask { margin-top: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 0.6rem; background: rgb(217 119 6 / 0.08); display: grid; gap: 0.4rem; }
 .ops-maint-ask p { margin: 0; }
 .ops-maint-err { margin: 0.4rem 0 0; color: #ce2434; font-size: 0.85rem; }
+
+/* Database connections per hour (ConnChart). Red when scheduled runs failed in that hour. */
+.ops-conn { fill: var(--ink-500); opacity: 0.55; }
+.ops-conn-bad { fill: var(--bad, #c0392b); opacity: 0.85; }
+.ops-bars rect:hover { opacity: 1; }
+
+/* Side menu (OpsNav.tsx): cyrix-nav-kit v2's panel in plain CSS, sized as the modules' Tailwind one
+   (60 px folded, 240 px open; icon on a soft patch of its colour). Computer only. */
+.ops-layout { display: flex; align-items: flex-start; }
+.ops-layout > .ops-main { flex: 1; min-width: 0; }
+.kit-rail { display: none; }
+@media (min-width: 1024px) {
+  .kit-rail { display: block; position: sticky; top: var(--ops-bar-h); height: calc(100vh - var(--ops-bar-h)); flex: none; width: 4rem; transition: width 200ms ease; z-index: 15; }
+  .kit-rail.is-open { width: 15rem; }
+  .ops-sticky .ops-jump { display: none; }
+}
+.kit-panel {
+  position: absolute; inset: 0 auto 0 0; width: 15rem; box-sizing: border-box; display: flex; flex-direction: column;
+  padding: 0.75rem; background: var(--white); border-right: 1px solid var(--ink-200); transition: width 200ms ease, box-shadow 200ms ease;
+}
+.kit-panel.is-folded { width: 4rem; padding: 0.75rem 0.5rem; }
+.kit-panel.is-floating { box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.25); }
+.kit-head { height: 2.25rem; display: flex; align-items: center; padding-left: 0.5rem; margin-bottom: 0.5rem;
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-400, #9aa1ab); }
+.kit-panel.is-folded .kit-head { justify-content: center; padding-left: 0; }
+.kit-dot { width: 6px; height: 6px; border-radius: 50%; background: #ed1c24; }
+.kit-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; }
+.kit-link {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; border: 0; border-radius: 0.5rem;
+  background: none; font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--ink-500); text-decoration: none; cursor: pointer; text-align: left;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.kit-link:hover { background: var(--ink-100); color: var(--ink-950); }
+.kit-link.is-on { background: var(--ink-100); color: var(--ink-950); }
+.kit-panel.is-folded .kit-link { justify-content: center; padding: 0.5rem 0; }
+.kit-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-quiet, .kit-quiet:hover { color: var(--ink-500); }
+.kit-chip { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; color: var(--ink-500); }
+.kit-chip.tone-plain { background: var(--ink-100); }
+.kit-foot { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--ink-100); display: flex; flex-direction: column; gap: 2px; }
+.kit-menu-wrap { position: relative; }
+.kit-menu {
+  position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 30; width: 13rem; padding: 0.25rem; border: 1px solid var(--ink-200);
+  border-radius: 0.75rem; background: var(--white); box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.25);
+}
+.kit-menu p { margin: 0; padding: 0.4rem 0.6rem 0.25rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-500); }
+.kit-menu button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.5rem 0.6rem; border: 0; border-radius: 0.5rem; background: none; font: inherit; font-size: 0.875rem; color: var(--ink-700); cursor: pointer; text-align: left; }
+.kit-menu button:hover { background: var(--ink-100); }
+.kit-tick { width: 1rem; display: grid; place-items: center; color: var(--ink-950); }
+/* The modules' tones (lib/tones.ts TONE_SOFT): a light patch and a deeper icon; dark mode dims the patch. */
+.tone-teal { background: #ccfbf1; color: #0f766e; } .tone-sky { background: #e0f2fe; color: #0369a1; }
+.tone-green { background: #dcfce7; color: #15803d; } .tone-red { background: #fee2e2; color: #b91c1c; }
+.tone-blue { background: #dbeafe; color: #1d4ed8; } .tone-violet { background: #ede9fe; color: #6d28d9; }
+.tone-indigo { background: #e0e7ff; color: #4338ca; } .tone-rose { background: #ffe4e6; color: #be123c; }
+.tone-amber { background: #fef3c7; color: #b45309; } .tone-slate { background: #f1f5f9; color: #334155; }
+.tone-cyan { background: #cffafe; color: #0e7490; }
+:root[data-theme='dark'] .kit-chip[class*='tone-']:not(.tone-plain) { background: rgb(255 255 255 / 0.08); filter: brightness(1.6); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .kit-chip[class*='tone-']:not(.tone-plain) { background: rgb(255 255 255 / 0.08); filter: brightness(1.6); }
+}

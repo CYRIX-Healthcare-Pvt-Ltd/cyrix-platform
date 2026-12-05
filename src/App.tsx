@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type F
 import Logo from './Logo'
 import CyraMark from './CyraMark'
 import ProfileCard from './ProfileCard'
+import Switcher, { GoToButton, useSwitcherKey } from './Switcher'
 import PhotoNudge from './PhotoNudge'
 import ThemeToggle from './ThemeToggle'
 import InstallButton from './InstallButton'
@@ -18,7 +19,7 @@ import { deviceCheck, sessionIdOf, sessionState, type DeviceCheck } from './lib/
 import type { Session } from '@supabase/supabase-js'
 import {
   ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, LayoutGrid, LogOut, ArrowRight, Loader2,
-  Eye, EyeOff, ShoppingCart,
+  Eye, EyeOff, ShoppingCart, BarChart3, FolderKanban,
 } from 'lucide-react'
 import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
@@ -43,8 +44,11 @@ const Credits = lazy(() => import('./wishlist/Credits'))
  */
 
 /** The icon names the registry uses, resolved to real components. */
+// Every icon name app_modules uses must be here: a missing one falls back to LayoutGrid, which is how Pulse
+// (BarChart3) and Projects (FolderKanban) came to show the same grid (the user, 4 Dec: "repetitive icons").
 const ICONS: Record<string, typeof ClipboardList> = {
   ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, ShoppingCart,
+  BarChart3, FolderKanban,
 }
 
 /**
@@ -337,6 +341,9 @@ function SignIn() {
 
 function Portal() {
   const [modules, setModules] = useState<Module[] | null>(null)
+  /** Ctrl+K / ⌘K, or the Go-to box: jump to any app by typing (shared kit, 4 Dec 2026). */
+  const [switcher, setSwitcher] = useState(false)
+  useSwitcherKey(setSwitcher)
   /** Name and photo together: the header shows both, the greeting one. */
   const [me, setMe] = useState<{ full_name: string; avatar: string | null; id: string; ecode: string; mgrId: string | null; tiles: string[] | null; layout: SavedLayout } | null>(null)
   /** HR, SW, IT and Marketing admin logins: no Cyrix Digest on their home page (the user, 10 Oct). */
@@ -488,6 +495,7 @@ function Portal() {
         {/* Who is signed in, shown the same way every module shows it; a press
             opens their basic details (ProfileCard). The name is hidden on a
             phone where the mark and the controls already fill the bar. */}
+        <GoToButton onOpen={() => setSwitcher(true)} />
         {me && <ProfileCard name={me.full_name} avatar={me.avatar} onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
         <ThemeToggle />
         <InstallButton />
@@ -508,6 +516,7 @@ function Portal() {
         </button>
         </div>
       </header>
+      {switcher && <Switcher here="Cyra" known={modules ?? undefined} onClose={() => setSwitcher(false)} />}
 
       <main className={rankOne ? 'portal-main r1' : 'portal-main'}>
         {rankOne && <RankOneDust />}
