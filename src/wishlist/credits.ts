@@ -27,7 +27,6 @@ export const CREDITS: Section[] = [
   {
     title: 'With thanks to',
     people: [
-      { name: 'Indira', role: 'HR', line: 'Every greeting, every welcome', hue: 12 },
       { name: 'Every tester', role: 'Across every state', line: 'Who told us what broke', hue: 190 },
     ],
   },
