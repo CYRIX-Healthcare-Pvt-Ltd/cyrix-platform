@@ -104,8 +104,8 @@ export default function Credits() {
       </header>
 
       <section className="cr-hero" style={{ '--hue': p.hue } as CSSProperties} aria-live="polite">
-        <div className="cr-hero-art" key={p.name}>
-          {p.photo ? <img src={`/credits/${p.photo}`} alt="" /> : <span className="cr-hero-initials">{initials(p.name)}</span>}
+        <div className={`cr-hero-art${p.photo ? ' has-photo' : ''}`} key={p.name}>
+          {p.photo ? <img src={`/credits/${p.photo}`} alt="" style={{ objectPosition: p.focus }} /> : <span className="cr-hero-initials">{initials(p.name)}</span>}
         </div>
         <div className="cr-hero-shade" />
         <div className="cr-hero-copy" key={`c-${p.name}`}>
@@ -169,7 +169,7 @@ function Card({ p, rank, on, onPick }: { p: Person; rank?: number; on: boolean; 
       {rank && <span className="cr-rank" aria-hidden="true">{rank}</span>}
       <span className="cr-poster">
         {p.photo && !broken
-          ? <img src={`/credits/${p.photo}`} alt="" onError={() => setBroken(true)} />
+          ? <img src={`/credits/${p.photo}`} alt="" style={{ objectPosition: p.focus }} onError={() => setBroken(true)} />
           : <span className="cr-initials">{initials(p.name)}</span>}
         <span className="cr-c" aria-hidden="true">C</span>
         <span className="cr-card-text">

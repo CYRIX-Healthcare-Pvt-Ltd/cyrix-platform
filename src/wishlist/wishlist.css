@@ -182,3 +182,11 @@
 /* Ranked posters are tall: lift them less, so the row title above stays clear. */
 .ranked .cr-card:hover .cr-poster, .ranked .cr-card.on .cr-poster { transform: scale(1.04); }
 .ranked .cr-track { padding-top: 1.1rem; }
+/* A real photo: a portrait panel on the right that fades into the black, not a wide crop of a tall picture. */
+.cr-hero-art.has-photo { inset: 0 0 0 auto; width: min(58%, 820px); background: #08090b;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%); mask-image: linear-gradient(90deg, transparent 0%, #000 38%); }
+.cr-hero-art.has-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 639px) {
+  .cr-hero-art.has-photo { inset: 0 0 22% 0; width: auto;
+    -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%); }
+}
