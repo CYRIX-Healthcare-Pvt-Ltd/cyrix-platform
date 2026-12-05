@@ -9,6 +9,8 @@
  * wordmark is the same PNG pair the splash uses; CSS shows the one for the
  * theme, in the same frame as the theme switch (see .cyrix-logo in index.css).
  */
+import type React from 'react'
+
 // The org chart's hidden door (the user, 2 Dec: "not as a new tile ... somewhere else like an easter egg"):
 // five quick taps on the mark open app.cyrix.in/org. Each tap must follow the last within 600 ms.
 let taps = 0
@@ -24,18 +26,36 @@ function knock() {
 }
 
 // The Credits page's hidden door (the user, 5 Dec): hold the mark for two seconds.
+// On a phone a held finger is also the browser's cue to select text, show the image menu or start
+// a scroll, and each of those cancels the pointer before two seconds are up (the user, 5 Dec:
+// "long pressed ... nothing came up"). .cyra-mark turns all three off in CSS, and the finger is
+// captured, so a small wobble does not count as leaving. The red dot swells while held, so the
+// person can tell something is happening.
 let holdTimer = 0
-function holdStart() {
+let held: HTMLElement | null = null
+function holdStart(e: React.PointerEvent<HTMLElement>) {
+  if (e.button > 0) return
   window.clearTimeout(holdTimer)
-  holdTimer = window.setTimeout(() => { heldOpen = true; window.location.assign('/credits') }, 2000)
+  held = e.currentTarget
+  try { held.setPointerCapture(e.pointerId) } catch { /* fine without */ }
+  held.classList.add('holding')
+  holdTimer = window.setTimeout(() => {
+    heldOpen = true
+    held?.classList.remove('holding')
+    window.location.assign('/credits')
+  }, 2000)
 }
-function holdEnd() { window.clearTimeout(holdTimer) }
+function holdEnd() {
+  window.clearTimeout(holdTimer)
+  held?.classList.remove('holding')
+  held = null
+}
 
 export default function CyraMark() {
   return (
     <span className="cyra-mark" role="img" aria-label="Cyra by Cyrix" onClick={knock}
-      onPointerDown={holdStart} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
-      onContextMenu={e => e.preventDefault()}>
+      onPointerDown={holdStart} onPointerUp={holdEnd} onPointerCancel={holdEnd} onLostPointerCapture={holdEnd}
+      onContextMenu={e => e.preventDefault()} onDragStart={e => e.preventDefault()}>
       <svg className="cyra-word" viewBox="5 -71.4 257 72.8" aria-hidden="true">
         <path d="M33.2 1.4L33.2 1.4Q20.2 1.4 12.6-5.9Q5-13.1 5-26.6L5-26.6L5-43.4Q5-56.9 12.6-64.2Q20.2-71.4 33.2-71.4L33.2-71.4Q46.1-71.4 53.2-64.4Q60.2-57.3 60.2-45L60.2-45L60.2-44.4L47.2-44.4L47.2-45.4Q47.2-51.6 43.8-55.6Q40.3-59.6 33.2-59.6L33.2-59.6Q26.2-59.6 22.2-55.3Q18.2-51 18.2-43.6L18.2-43.6L18.2-26.4Q18.2-19.1 22.2-14.8Q26.2-10.4 33.2-10.4L33.2-10.4Q40.3-10.4 43.8-14.5Q47.2-18.5 47.2-24.6L47.2-24.6L47.2-26.4L60.2-26.4L60.2-25Q60.2-12.7 53.2-5.7Q46.1 1.4 33.2 1.4Z" />
         <path d="M98.2 0L85 0L85-24.1L61.2-70L75.9-70L90.7-40L92.5-40L107.3-70L122-70L98.2-24.1L98.2 0Z" />
@@ -45,8 +65,8 @@ export default function CyraMark() {
       </svg>
       <span className="cyra-by" aria-hidden="true">
         <span>by</span>
-        <img className="cyrix-logo-light" src="/brand/cyrix-wordmark.png" alt="" />
-        <img className="cyrix-logo-dark" src="/brand/cyrix-wordmark-white.png" alt="" />
+        <img draggable={false} className="cyrix-logo-light" src="/brand/cyrix-wordmark.png" alt="" />
+        <img draggable={false} className="cyrix-logo-dark" src="/brand/cyrix-wordmark-white.png" alt="" />
       </span>
     </span>
   )
