@@ -293,3 +293,4 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .kit-chip[class*='tone-']:not(.tone-plain) { background: rgb(255 255 255 / 0.08); filter: brightness(1.6); }
 }
+.ops-conn-who { margin: -0.2rem 0 0.4rem; }

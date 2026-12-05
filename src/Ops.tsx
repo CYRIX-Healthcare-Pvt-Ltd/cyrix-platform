@@ -141,6 +141,8 @@ interface SecurityData {
   admins: { code: string; name: string; roles: string[]; default_pw: boolean | null }[]
   db_bytes: number
   storage: { bucket: string; files: number; bytes: number }[]
+  /** Tables in the public schema with row-level security off (KPI 0326). Anyone with the public key can reach them. */
+  open_tables?: { table: string; anon: boolean }[]
 }
 
 type Part<T> = { state: 'loading' } | { state: 'off' } | { state: 'failed'; error: string } | { state: 'ok'; data: T }
@@ -156,6 +158,8 @@ interface InfraData {
   db_ms: number | null
   supabase: { configured: boolean; region?: string | null; status?: string | null; version?: string | null; failed?: string
               requests_7d?: { rest: number; auth: number; storage: number; realtime: number } }
+  /** Edge functions in the last 24 hours, from Supabase's logs (needs SUPABASE_ACCESS_TOKEN). */
+  functions?: { name: string; calls: number; e5: number; e4: number; avg_ms: number }[] | null
   analytics: { configured: boolean; apps?: { app: string; enabled: boolean; views?: number; visitors?: number | null; reason?: string }[] }
   compute?: {
     vercel: { plan?: string | null; projects?: number; memory?: string | null; timeout_s?: number | null; fluid?: boolean | null
@@ -165,7 +169,7 @@ interface InfraData {
   }
 }
 /** One hour of database connections: the busiest moment, and the scheduled runs that failed in it (KPI 0324 ops_conn_history). */
-interface ConnPoint { at: string; used: number; active: number; max: number; samples: number; cron_failed: number }
+interface ConnPoint { at: string; used: number; active: number; max: number; samples: number; cron_failed: number; who?: Record<string, number> | null }
 interface DbData {
   version: string; started: string; size_bytes: number; max_connections: number
   connections: Record<string, number>; cache_hit_pct: number | null
@@ -530,7 +534,7 @@ export default function Ops() {
               <p className="ops-note">Showing {appOf(app)?.name} only. Charts that the sources cannot split by app are hidden; Security and Infrastructure stay company-wide.</p>
             )}
             <Attention health={sc.health} uptime={sc.uptime} errors={sc.errors} appErrors={sc.appErrors} deploys={sc.deploys} ai={sc.ai} pulse={sc.pulse} security={sc.security} cron={scoped ? NO_CRON : cron}
-                       upstream={upstream} db={db} maint={maint} />
+                       upstream={upstream} db={db} maint={maint} infra={infra} />
             <StatusPanel health={sc.health} deploys={sc.deploys} />
             {!scoped && <OnlinePanel online={online} maint={maint} onMaintChanged={() => { void supabase.rpc('platform_maintenance').then(r => { if (!r.error) setMaint({ state: 'ok', data: r.data as Maint }) }) }} />}
             {/* The timeline needs the width: a column per day. */}
@@ -582,14 +586,14 @@ function Waiting<T>({ part, off, children }: { part: Part<T>; off: string; child
  */
 interface Flag { level: 'bad' | 'warn'; text: string; detail?: string; href: string }
 
-function Attention({ health, uptime, errors, appErrors, deploys, ai, pulse, security, cron, upstream, db, maint }: {
-  cron: Part<CronJob[]>; upstream: Part<Upstream>; db: Part<DbData>; maint: Part<Maint>
+function Attention({ health, uptime, errors, appErrors, deploys, ai, pulse, security, cron, upstream, db, maint, infra }: {
+  cron: Part<CronJob[]>; upstream: Part<Upstream>; db: Part<DbData>; maint: Part<Maint>; infra: Part<InfraData>
   health: Part<HealthData>; uptime: Part<Uptime>; errors: Part<ErrorsData>; appErrors: Part<AppErrors>
   deploys: Part<DeploysData>; ai: Part<AiData>; pulse: Part<PulseData>; security: Part<SecurityData>
 }) {
-  const flags = useMemo(() => [...maintFlags(maint), ...upstreamFlags(upstream, db), ...attentionFlags(health, uptime, errors, appErrors, deploys, ai, pulse, security, cron)]
+  const flags = useMemo(() => [...maintFlags(maint), ...upstreamFlags(upstream, db), ...functionFlags(infra), ...attentionFlags(health, uptime, errors, appErrors, deploys, ai, pulse, security, cron)]
                           .sort((a, b) => (a.level === b.level ? 0 : a.level === 'bad' ? -1 : 1)),
-                        [health, uptime, errors, appErrors, deploys, ai, pulse, security, cron, upstream, db, maint])
+                        [health, uptime, errors, appErrors, deploys, ai, pulse, security, cron, upstream, db, maint, infra])
   const settled = [health, uptime, errors, appErrors].every(p => p.state !== 'loading')
   if (!settled && flags.length === 0) return <div className="ops-attn"><div className="ops-skeleton ops-skeleton-thin" /></div>
   if (flags.length === 0) {
@@ -632,6 +636,17 @@ function maintFlags(maint: Part<Maint>): Flag[] {
  * Postgres stopped answering at 09:52 and crash-restarted at 10:06. None of that was on the page except as thirteen
  * apps failing at once, and Supabase's own feed was quiet, so the cause was ours. These say so directly.
  */
+/** An edge function failing on the server: 5 or more errors and at least 2% of its calls, in 24 hours. */
+function functionFlags(infra: Part<InfraData>): Flag[] {
+  if (infra.state !== 'ok' || !infra.data.functions) return []
+  return infra.data.functions.filter(f => f.e5 >= 5 && f.e5 >= 0.02 * f.calls).map(f => ({
+    level: f.e5 >= 0.2 * f.calls ? 'bad' as const : 'warn' as const,
+    text: `Edge function ${f.name} is failing`,
+    detail: `${fmtInt(f.e5)} of ${fmtInt(f.calls)} calls ended in a server error in 24 h. Mail, push or a webhook may not have gone out.`,
+    href: '#infra',
+  }))
+}
+
 function upstreamFlags(upstream: Part<Upstream>, db: Part<DbData>, now = Date.now()): Flag[] {
   const out: Flag[] = []
   if (upstream.state === 'ok') {
@@ -766,6 +781,11 @@ function attentionFlags(health: Part<HealthData>, uptime: Part<Uptime>, errors: 
   // The 9 Oct audit's two critical findings, until they are fixed.
   if (security.state === 'ok') {
     const sec = security.data
+    const open = sec.open_tables ?? []
+    if (open.length) {
+      out.push({ level: 'bad', text: `${open.length} table${open.length === 1 ? '' : 's'} open to the internet`,
+                 detail: `Row-level security is off on ${open.slice(0, 4).map(t => t.table).join(', ')}${open.length > 4 ? ` and ${open.length - 4} more` : ''}. Anyone with the public key can read ${open.length === 1 ? 'it' : 'them'}.`, href: '#security' })
+    }
     if (sec.testing_mode === true || sec.testing_mode === 'true') {
       out.push({ level: 'bad', text: 'testing_mode is on in production', detail: 'Lets SW Admin wipe one employee\'s KPI history outright. Turn it off once nobody needs that.', href: '#security' })
     }
@@ -1644,6 +1664,10 @@ function SecurityPanel({ security }: { security: Part<SecurityData> }) {
               {sec.checked < sec.accounts && (
                 <p className="ops-note">Checked {fmtInt(sec.checked)} of {fmtInt(sec.accounts)} accounts so far; the rest within about 3 hours.</p>
               )}
+              {(sec.open_tables?.length ?? 0) > 0 && (
+                <p className="ops-failed"><AlertTriangle size={15} /> Row-level security is off on {sec.open_tables!.map(t => t.table).join(', ')}. Anyone with the public key can read these. Turn it on (alter table … enable row level security).</p>
+              )}
+              {sec.open_tables && sec.open_tables.length === 0 && <p className="ops-note">Every table in the public schema has row-level security on.</p>}
               <div className="ops-table-wrap">
                 <table className="ops-table">
                   <caption>Admin accounts</caption>
@@ -1781,6 +1805,22 @@ function computeRows(i: InfraData | null, d: DbData | null, p: PulseData | null)
  * scheduled jobs failed in that hour: on 3 Dec 2026 they failed only in office hours, and this is how to see whether the
  * peak touched max_connections.
  */
+/** "PostgREST 40 (the apps), Supavisor 30 (pooler) …" from the role / application counts ops_conn_take() records. */
+const CONN_NAMES: [RegExp, string][] = [
+  [/^authenticator \/ PostgREST/, 'the apps (PostgREST)'], [/Supavisor \(auth_query\)|^pgbouncer/, 'pooler sign-in'],
+  [/Supavisor/, 'pooled direct clients (Supavisor)'], [/supabase_storage_admin/, 'file storage'], [/supabase_auth_admin/, 'sign-in service'],
+  [/pg_cron/, 'scheduled jobs'], [/pg_net/, 'outgoing calls (pg_net)'], [/cyrix-(api|worker)/, 'cyrix-api / worker'],
+  [/realtime/i, 'realtime'], [/postgres_exporter|mgmt-api|supabase_admin/, 'Supabase itself'],
+]
+function whoLabel(who: Record<string, number>): string {
+  const by = new Map<string, number>()
+  for (const [k, n] of Object.entries(who)) {
+    const name = CONN_NAMES.find(([re]) => re.test(k))?.[1] ?? k
+    by.set(name, (by.get(name) ?? 0) + n)
+  }
+  return [...by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${n}`).join(', ')
+}
+
 function ConnChart({ points }: { points: ConnPoint[] }) {
   const [hover, setHover] = useState<number | null>(null)
   const max = Math.max(1, ...points.map(p => p.max))
@@ -1792,6 +1832,7 @@ function ConnChart({ points }: { points: ConnPoint[] }) {
     <figure className="ops-bars">
       <figcaption><span>Connections per hour, peak of each hour, last 72 hours</span>
         <span className="ops-bars-read">{hour(shown.at)}: <strong>{shown.used} of {shown.max}</strong>{shown.cron_failed > 0 && ` · ${shown.cron_failed} scheduled runs failed`}</span></figcaption>
+      {shown.who && <p className="ops-note ops-conn-who">Held by {whoLabel(shown.who)}</p>}
       <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={`Database connections per hour, peak ${peak} of ${max}`}
            onMouseLeave={() => setHover(null)}>
         {points.map((p, i) => {
@@ -1833,6 +1874,21 @@ function InfraPanel({ infra, db, conn, pulse, browserMs }: { infra: Part<InfraDa
       ]} />
       {conn.state === 'ok' && conn.data.length > 1 && <ConnChart points={conn.data} />}
       {conn.state === 'off' && <p className="ops-note">The connections chart needs KPI migration 0324 (ops/apply-0324.sql).</p>}
+      {i?.functions && i.functions.length > 0 && (
+        <div className="ops-table-wrap">
+          <table className="ops-table">
+            <caption>Edge functions, last 24 hours</caption>
+            <thead><tr><th>Function</th><th>Calls</th><th>Server errors</th><th>Refused (4xx)</th><th>Average</th></tr></thead>
+            <tbody>
+              {i.functions.map(f => (
+                <tr key={f.name}><td>{f.name}</td><td>{fmtInt(f.calls)}</td>
+                  <td className={f.e5 >= 5 && f.e5 >= 0.02 * f.calls ? 'down' : undefined}>{fmtInt(f.e5)}</td>
+                  <td>{fmtInt(f.e4)}</td><td>{f.avg_ms >= 1000 ? `${(f.avg_ms / 1000).toFixed(1)} s` : `${fmtInt(f.avg_ms)} ms`}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="ops-table-wrap">
         <table className="ops-table">
           <caption>Compute: what each part runs on</caption>

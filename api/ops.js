@@ -395,6 +395,7 @@ async function infra(days) {
   }
 
   out.compute = await compute()
+  if (out.supabase.configured) out.functions = await edgeFunctions()
 
   if (out.analytics.configured) {
     const since = sinceDays(days).toISOString(), until = new Date().toISOString()
@@ -413,6 +414,33 @@ async function infra(days) {
     }))
   }
   return out
+}
+
+/**
+ * Edge functions in the shared project over the last 24 hours: calls, server errors (5xx), refusals (4xx) and average
+ * time, per function, from Supabase's own function logs (the user, 4 Dec: mail, push and webhooks failed silently).
+ * One logs query per load. Needs SUPABASE_ACCESS_TOKEN; null on any failure, so the panel just leaves the table out.
+ */
+async function edgeFunctions() {
+  const sql = `select replaceOne(log_attributes['request.pathname'], '/functions/v1/', '') fn, count(*) calls,
+    countIf(toInt32OrZero(log_attributes['response.status_code']) >= 500) e5,
+    countIf(toInt32OrZero(log_attributes['response.status_code']) between 400 and 499) e4,
+    round(avg(toFloat64OrZero(log_attributes['execution_time_ms']))) avg_ms
+    from logs where source = 'function_edge_logs' and log_attributes['request.method'] != 'OPTIONS'
+    group by fn order by e5 desc, calls desc limit 40`
+  const end = new Date(), start = new Date(end.getTime() - 24 * 3600_000)
+  const q = new URLSearchParams({ sql, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString() })
+  try {
+    const r = await timed(`https://api.supabase.com/v1/projects/${SHARED_REF}/analytics/endpoints/logs.all?${q}`,
+                          { headers: { Authorization: `Bearer ${SUPABASE_TOKEN}` } }, 8_000)
+    if (!r.ok) return null
+    const rows = (await r.json())?.result
+    if (!Array.isArray(rows)) return null
+    return rows.filter(x => x.fn).map(x => ({ name: String(x.fn), calls: Number(x.calls) || 0, e5: Number(x.e5) || 0,
+                                              e4: Number(x.e4) || 0, avg_ms: Number(x.avg_ms) || 0 }))
+  } catch {
+    return null
+  }
 }
 
 /**
