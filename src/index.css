@@ -327,7 +327,7 @@ body {
 }
 .cyra-by img { display: block; height: 10px; width: auto; opacity: 0.85; }
 .cyra-by .cyrix-logo-dark { display: none; }
-@media (max-width: 379px) { .cyra-by { display: none; } }
+@media (max-width: 639px) { .cyra-by { display: none; } }
 
 .icon-btn {
   display: grid; place-items: center; width: 2.2rem; height: 2.2rem;
