@@ -154,7 +154,7 @@
       ]
     },
     {
-      "source": "/((?!tasks/(outlook|zoho)).*)",
+      "source": "/((?!tasks/outlook|tasks/zoho).*)",
       "headers": [
         {
           "key": "X-Content-Type-Options",
