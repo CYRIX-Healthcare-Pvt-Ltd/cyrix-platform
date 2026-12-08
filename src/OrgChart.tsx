@@ -11,7 +11,7 @@ import './org.css'
  * auto maintain an Org Chart ... it should also update as HR make changes"; "only the chart and search part";
  * "not as a new tile ... somewhere else like an easter egg").
  *
- * Nothing is stored here or copied anywhere: org_people() (KPI 0322) reads employees live on every visit, so a
+ * Nothing is stored here or copied anywhere: org_roster() (KPI 0328) reads employees live on every visit, so a
  * new joiner, a changed manager or a new designation shows the next time somebody opens the page.
  *
  * The layout follows the reference the user liked: one person in focus, the chain above them up to the top, and
@@ -25,6 +25,7 @@ import './org.css'
 interface Row {
   id: string; ecode: string; full_name: string; designation: string | null; department: string | null
   function_name: string | null; location: string | null; manager_id: string | null; has_photo: boolean
+  photo_at?: number | null
   work_email?: string | null
 }
 interface Person extends Row { kids: Person[]; total: number; parent: Person | null }
@@ -34,11 +35,14 @@ const TOP = '__top__'
 /*
  * Fast every time (the user, 2 Dec: "make sure this doesn't take a lot of time to load every time"). The last tree
  * and the photos already seen are kept on this device, so the chart draws at once from them and then quietly
- * swaps in the fresh copy from org_people() (~14 ms in the database, ~70 KB). HR's edits still show on the same
- * visit, a moment after the page opens. Photos are refetched only when they are not kept yet.
+ * swaps in the fresh copy from org_roster() (~14 ms in the database, ~70 KB). HR's edits still show on the same
+ * visit, a moment after the page opens. Each kept photo carries the upload time it was fetched at (photo_at), and
+ * is fetched again when the roster shows a newer one (the user, 8 Dec: a new profile photo did not reach the chart,
+ * because v1 kept a photo forever once seen). A removed photo falls back to initials at once.
  */
-const TREE_KEY = 'cyra.org.tree.v2'
-const FACE_KEY = 'cyra.org.faces.v1'
+const TREE_KEY = 'cyra.org.tree.v3'
+const FACE_KEY = 'cyra.org.faces.v2'
+type Kept = Record<string, { at: number; url: string }>
 const FACE_BUDGET = 1_500_000 // characters of data URLs kept on the device, about 1.5 MB
 function readJson<T>(key: string): T | null {
   try { const v = local.getItem(key); return v ? (JSON.parse(v) as T) : null } catch { return null }
@@ -46,13 +50,13 @@ function readJson<T>(key: string): T | null {
 function writeJson(key: string, v: unknown) {
   try { local.setItem(key, JSON.stringify(v)) } catch { /* full or blocked: the page still works, just not cached */ }
 }
-function keepFaces(all: Record<string, string>) {
+function keepFaces(all: Kept) {
   let used = 0
-  const kept: Record<string, string> = {}
+  const kept: Kept = {}
   // Newest last in insertion order, so keep from the end until the budget is spent.
-  for (const [id, url] of Object.entries(all).reverse()) {
-    if (used + url.length > FACE_BUDGET) break
-    used += url.length; kept[id] = url
+  for (const [id, f] of Object.entries(all).reverse()) {
+    if (used + f.url.length > FACE_BUDGET) break
+    used += f.url.length; kept[id] = f
   }
   writeJson(FACE_KEY, kept)
 }
@@ -104,12 +108,14 @@ export default function OrgChart() {
   const [rows, setRows] = useState<Row[] | null>(() => readJson<Row[]>(TREE_KEY))
   const [err, setErr] = useState<string | null>(null)
   const [focus, setFocus] = useState<string>(readFocus)
-  const [faces, setFaces] = useState<Record<string, string>>(() => readJson<Record<string, string>>(FACE_KEY) ?? {})
-  const asked = useRef(new Set<string>(Object.keys(faces)))
+  const [kept, setKept] = useState<Kept>(() => readJson<Kept>(FACE_KEY) ?? {})
+  // id:photo_at pairs already asked for on this visit, so a version is fetched once.
+  const asked = useRef(new Set<string>())
 
+  // On opening, and again whenever the tab comes back into view, so a page left open all day still follows HR.
   useEffect(() => {
     let alive = true
-    supabase.rpc('org_people').then(({ data, error }) => {
+    const load = () => supabase.rpc('org_roster').then(({ data, error }) => {
       if (!alive) return
       if (error) { setErr(error.message); return }
       const fresh = (data ?? []) as Row[]
@@ -117,7 +123,10 @@ export default function OrgChart() {
       // Same as what is on screen: keep the old object so nothing redraws.
       setRows(r => (r && JSON.stringify(r) === JSON.stringify(fresh) ? r : fresh))
     })
-    return () => { alive = false }
+    void load()
+    const back = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', back)
+    return () => { alive = false; document.removeEventListener('visibilitychange', back) }
   }, [])
 
   useEffect(() => {
@@ -127,6 +136,13 @@ export default function OrgChart() {
   }, [])
 
   const org = useMemo(() => (rows ? build(rows) : null), [rows])
+  // The photo shown for each person: a kept one, while they still have a photo at all. An older kept photo stays
+  // on screen for the moment its replacement takes to arrive.
+  const faces = useMemo(() => {
+    const out: Record<string, string> = {}
+    for (const [id, f] of Object.entries(kept)) if (org?.byId.get(id)?.has_photo) out[id] = f.url
+    return out
+  }, [kept, org])
 
   const go = useCallback((code: string) => {
     setFocus(code)
@@ -169,19 +185,21 @@ export default function OrgChart() {
 
   // Photos for the cards on screen only, so the tree itself stays a few KB.
   useEffect(() => {
-    const want = shown.filter(p => p.has_photo && !asked.current.has(p.id)).map(p => p.id).slice(0, 60)
-    if (!want.length) return
-    want.forEach(id => asked.current.add(id))
-    supabase.rpc('org_faces', { p_ids: want }).then(({ data }) => {
+    const stale = shown.filter(p => p.has_photo && kept[p.id]?.at !== (p.photo_at ?? 0) && !asked.current.has(`${p.id}:${p.photo_at ?? 0}`)).slice(0, 60)
+    if (!stale.length) return
+    const at = new Map(stale.map(p => [p.id, p.photo_at ?? 0]))
+    stale.forEach(p => asked.current.add(`${p.id}:${p.photo_at ?? 0}`))
+    supabase.rpc('org_faces', { p_ids: [...at.keys()] }).then(({ data }) => {
       if (!data?.length) return
-      setFaces(f => {
-        const n = { ...f }
-        for (const r of data as { id: string; avatar: string }[]) n[r.id] = r.avatar
+      setKept(k => {
+        const n = { ...k }
+        // Re-inserted at the end, so the budget in keepFaces drops the oldest first.
+        for (const r of data as { id: string; avatar: string }[]) { delete n[r.id]; n[r.id] = { at: at.get(r.id) ?? 0, url: r.avatar } }
         keepFaces(n)
         return n
       })
     })
-  }, [shown])
+  }, [shown, kept])
 
   useEffect(() => { document.title = me ? `${me.full_name} · Org chart` : 'Org chart · Cyra' }, [me])
 
