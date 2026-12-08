@@ -53,6 +53,8 @@ const MAINT_APPS: [string, string][] = [
   ['cyra', 'Cyra'], ['workplace', 'Workplace'], ['projects', 'Projects'], ['pulse', 'Pulse'],
 ]
 const maintApps = (list?: string[]) => !list?.length ? 'every app' : MAINT_APPS.filter(([c]) => list.includes(c)).map(([, n]) => n).join(', ')
+/** One change of the maintenance switch (KPI 0330 ops_maintenance_log): kept for good, newest first. */
+interface MaintLogRow { at: string; on: boolean; from: string | null; to: string | null; apps: string[]; notice_min: number | null; by: string | null }
 const maintWhen = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' })
 
 interface ActiveNow {
@@ -807,6 +809,7 @@ function OnlinePanel({ online, maint, onMaintChanged }: { online: Part<ActiveNow
   return (
     <Panel id="online" title="People online" note="Signed in with a Cyrix app open (session refreshed in the last hour). Counted every 5 minutes.">
       {maint.state === 'ok' && <MaintenanceBox m={maint.data} onlineNow={online.state === 'ok' ? online.data.users_15 : null} onChanged={onMaintChanged} />}
+      {maint.state === 'ok' && <MaintenanceLog stamp={maint.data.at ?? ''} />}
       <Waiting part={online} off="Needs KPI migration 0303 (ops/apply-0303.sql).">
         {o => {
           const weekday = o.by_hour.filter(h => !h.weekend)
@@ -876,6 +879,50 @@ function OnlineLine({ points }: { points: [string, number][] }) {
       </svg>
       <div className="ops-bars-x"><span>{time(points[0][0])}</span><span>now</span></div>
     </figure>
+  )
+}
+
+/**
+ * Every change of the maintenance switch, from either route (Ops or SW Admin -> Platform), read on opening so it costs
+ * nothing while closed. stamp is the current setting's time, so a change made here reloads the list.
+ */
+function MaintenanceLog({ stamp }: { stamp: string }) {
+  const [open, setOpen] = useState(false)
+  const [rows, setRows] = useState<Part<MaintLogRow[]>>({ state: 'loading' })
+  useEffect(() => {
+    if (!open) return
+    let live = true
+    void supabase.rpc('ops_maintenance_log', { p_limit: 100 }).then(r => {
+      if (!live) return
+      setRows(r.error ? { state: r.error.code === 'PGRST202' ? 'off' : 'failed', error: r.error.message } as Part<MaintLogRow[]>
+                      : { state: 'ok', data: (r.data ?? []) as MaintLogRow[] })
+    })
+    return () => { live = false }
+  }, [open, stamp])
+  return (
+    <details className="ops-maint ops-maint-log" onToggle={e => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary><Wrench size={15} /> Maintenance history <span className="ops-check-meta">every switch, who and when</span></summary>
+      <Waiting part={rows} off="Needs KPI migration 0330 (ops/apply-0330.sql).">
+        {list => list.length === 0 ? <p className="ops-note">No changes recorded yet.</p> : (
+          <div className="ops-table-wrap">
+            <table className="ops-table">
+              <thead><tr><th>Changed</th><th>Switch</th><th>Window</th><th>Apps</th><th>By</th></tr></thead>
+              <tbody>
+                {list.map(r => (
+                  <tr key={r.at + String(r.on)}>
+                    <td>{maintWhen(r.at)}</td>
+                    <td className={r.on ? 'down' : undefined}>{r.on ? 'On' : 'Off'}</td>
+                    <td>{r.on ? `${r.from ? maintWhen(r.from) : 'at once'}${r.to ? ` to ${maintWhen(r.to)}` : ', no end set'}` : '—'}</td>
+                    <td>{r.on ? maintApps(r.apps) : '—'}</td>
+                    <td>{r.by ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Waiting>
+    </details>
   )
 }
 
