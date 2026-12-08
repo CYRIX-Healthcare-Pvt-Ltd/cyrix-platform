@@ -18,7 +18,7 @@ run the platform see every app's health, deploys, errors and cost.
 
 | | |
 |---|---|
-| Served at | `https://app.cyrix.in/` (modules one level down: `/kpi`, `/spare`, `/bemmp`, `/revive`, `/travel`, `/tasks`, `/workplace`, `/projects`, `/cyra`, `/pulse`; `/inventory` redirects to `/workplace`). The portal's own pages: `/` and `/ops` |
+| Served at | `https://app.cyrix.in/` (modules one level down: `/kpi`, `/spare`, `/bemmp`, `/revive`, `/travel`, `/tasks`, `/workplace`, `/projects`, `/cyra`, `/pulse`; `/inventory` redirects to `/workplace`). The portal's own pages: `/`, `/ops`, the hidden `/org` (org chart) and `/credits`. `/purchase/` goes to the Procurement Hub (Cyrix PI) server |
 | Stack | React 18, TypeScript, Vite 5, plain CSS, `@supabase/supabase-js`, installable PWA with web push |
 | Database | Shared Supabase project `cyrix-mumbai` (`ejtylrqwvxatbrifksbb`, Mumbai; moved from the Tokyo project on 21 Nov 2026); this repo has no migrations of its own |
 | Sign-in | Employee code → `<ecode>@cyrix.local` + password (Supabase Auth). The session is read by every module on the same origin |
@@ -140,7 +140,9 @@ There are no tests in this repository.
   `ops_overview()` refuses anyone else, so the page hiding itself is a
   courtesy. `api/ops.js` covers what a browser cannot reach (pinging other
   origins, Vercel, GitHub, CYRA's database); a source whose key is not set
-  answers `configured: false` and the panel says so.
+  answers `configured: false` and the panel says so. Since 5 Dec it also
+  shows database connections over time (KPI 0324), who holds them, an alarm
+  for tables left open, and edge function errors.
 - **Heartbeat**: `api/heartbeat.js` answers `200 ok` or `503` for an outside
   pinger, so a database that is down still raises an alert.
 - **Maintenance**: one screen for every app (`src/lib/maintenance.ts`, the
@@ -148,7 +150,16 @@ There are no tests in this repository.
   SW Admin, or by itself when the database stops answering. CYRA reads the
   switch through `api/maintenance.js`.
 - **Tiles can be arranged** per person (long press or held double click), and
-  the order is saved to the account (`src/lib/tileOrder.ts`, KPI 0309).
+  the order is saved to the account (`src/lib/tileOrder.ts`, KPI 0309). Per row
+  (3, 4 or 5) and Wide are saved too (`employees.tile_layout`, KPI 0319). Each
+  app has one icon, colour and hover animation.
+- **Procurement Hub** (Cyrix PI) is not a Vercel app: `/purchase/` is rewritten
+  to its own server, and the tile follows the per-person module grant (KPI 0320).
+- **Hidden pages**: five taps on the Cyra mark open the org chart at `/org`
+  (`src/OrgChart.tsx`, KPI 0321–0323); holding the mark for two seconds opens
+  `/credits` (`src/credits/`), the people behind Cyra, for all signed-in staff.
+- **Videos** for Digest posts and how-tos are kept in `public/videos` and linked
+  as `app.cyrix.in/videos/...` (KPI 0316–0317).
 - **Storage the browser refuses never crashes the app**: `src/lib/safeStorage.ts`
   loads first and every read and write goes through `src/lib/storage.ts`.
 
@@ -157,12 +168,16 @@ There are no tests in this repository.
 | `src/App.tsx` | Sign-in, tiles, admin forwarding, CYRA hand-off |
 | `src/Ops.tsx`, `api/ops.js`, `api/heartbeat.js` | The Ops page and its server half |
 | `src/RankOne.tsx`, `src/Leaders.tsx` | The Rank 1s bar and list |
+| `src/OrgChart.tsx`, `src/credits/` | The hidden org chart and Credits pages |
+| `src/CyraMark.tsx`, `src/Switcher.tsx`, `src/OpsNav.tsx` | The shared Cyra frame: mark, Ctrl+K switcher, Ops side menu |
 | `src/lib/maintenance.ts`, `api/maintenance.js` | The maintenance screen |
 | `src/Digest.tsx` | Cyrix Digest feed and post view |
 | `src/DeviceGate.tsx`, `src/lib/session.ts` | Already signed in elsewhere |
 | `src/ForgotPassword.tsx`, `src/lib/passwordOtp.ts` | Password reset by emailed code |
 | `src/lib/push.ts`, `public/push-sw.js`, `src/NotifyCard.tsx` | Web push |
 | `src/lib/pwa.ts`, `src/InstallButton.tsx`, `public/sw.js` | Installable app |
+
+**The shared Cyra frame** (since 5 Dec 2026): the Cyra mark top left, the side menu (expanded, collapsed or open on hover, remembered in `cyrix.nav`), the theme shared through `cyrix.theme` and the Ctrl+K app switcher, the same in every Cyrix app. Here it is `src/CyraMark.tsx`, `src/Switcher.tsx` and, on the Ops page, `src/OpsNav.tsx` (plain-CSS port). Change it in every app together; see the [nav kit](https://github.com/CYRIX-Healthcare-Pvt-Ltd/cyrix-platform/blob/main/docs/NAV-KIT.md).
 
 ## Related docs
 

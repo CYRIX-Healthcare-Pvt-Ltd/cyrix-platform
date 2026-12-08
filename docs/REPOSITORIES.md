@@ -38,6 +38,13 @@ every module on it. Its schema is changed only by migrations in
 which that module's repository migrates (`rl_*`, `te_*`, `mt_*`, `inv_*`,
 `wp_*`, `prj_*`).
 
+Served through the portal but **not in any repository here**: the
+Procurement Hub (Cyrix PI), a tile since 2 Dec 2026 that the portal rewrites
+`/purchase/` to on its own server (module grant in KPI 0320).
+
+Every app in the table above wears the same frame (Cyra mark, side menu,
+Ctrl+K switcher) since 5 Dec 2026; see [NAV-KIT.md](NAV-KIT.md).
+
 ## Outside the portal
 
 | Repository | What it is | Hosting | Database | Status |
