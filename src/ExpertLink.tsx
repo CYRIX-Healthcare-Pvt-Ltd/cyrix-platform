@@ -6,6 +6,7 @@ import { go, useLocation } from './kit/router'
 import { setTheme } from './lib/theme'
 import './kit/kit-frame.css'
 import { supabase } from './lib/supabase'
+import { PopHost, PopLink } from './TrackerPops'
 import { saveBlob, writeBook } from './lib/xlsx'
 import './expert.css'
 
@@ -190,7 +191,7 @@ export default function ExpertLink() {
       onSignOut={() => { void supabase.auth.signOut().finally(() => window.location.assign('/')) }}
       onTheme={setTheme} loadModules={portalModules}
       actions={<ThemeToggle />}>
-      <div className="el">{body}</div>
+      <div className="el">{body}<PopHost /></div>
     </KitFrame>
   )
   if (me === undefined) return frame(<main className="el-main"><Spinner /></main>)
@@ -837,8 +838,8 @@ function Complaints({ rows, me, engineers, filter, onFilter, onChanged }: {
                 <tr key={r.id} onClick={() => setOpen(r)}>
                   {TABLE.map(k => {
                     const c = COLUMNS.find(x => x.key === k)!
-                    return <td key={k} title={typeof c.get(r) === 'string' ? String(c.get(r)) : undefined}>{k === 'status' ? <Badge r={r} /> : k === 'closed_by' ? <ClosedBy r={r} /> : k === 'logged' ? showDay(dayOf(r.logged_at)) : k === 'field' ? <FieldBadge f={r.field} />
-                      : k === 'rl' ? <Chips list={(r.rl ?? []).map(x => [x.code, said(x.status)])} /> : k === 'pi' ? <Chips list={(r.pi ?? []).map(x => [x.no, x.status ?? ''])} /> : k === 'tat' && r.status !== 'Closed' && tatOf(r) > 7 ? <span className="el-late">{tatOf(r)}</span> : c.get(r)}</td>
+                    return <td key={k} title={k !== 'rl' && k !== 'pi' && typeof c.get(r) === 'string' ? String(c.get(r)) : undefined}>{k === 'status' ? <Badge r={r} /> : k === 'closed_by' ? <ClosedBy r={r} /> : k === 'logged' ? showDay(dayOf(r.logged_at)) : k === 'field' ? <FieldBadge f={r.field} />
+                      : k === 'rl' ? <Chips kind="rl" project={r.project} list={(r.rl ?? []).map(x => [x.code, said(x.status)])} /> : k === 'pi' ? <Chips kind="pi" project={r.project} list={(r.pi ?? []).map(x => [x.no, x.status ?? ''])} /> : k === 'tat' && r.status !== 'Closed' && tatOf(r) > 7 ? <span className="el-late">{tatOf(r)}</span> : c.get(r)}</td>
                   })}
                 </tr>
               ))}
@@ -913,8 +914,8 @@ const ClosedBy = ({ r }: { r: Row }) => {
 const FieldBadge = ({ f }: { f: Row['field'] }) => (!f ? null
   : <span className={`el-badge ${f.closed ? 'ok' : 'open'}`}>{f.closed ? 'Closed' : said(f.status) || 'Open'}</span>)
 /** The latest one, and how many more (the rest are in the pop-up). */
-const Chips = ({ list }: { list: Array<[string, string]> }) => (list.length === 0 ? null
-  : <span className="el-chips"><span className="el-mini"><b>{list[0][0]}</b>{list[0][1] && ` ${list[0][1]}`}</span>{list.length > 1 && <span className="el-more">+{list.length - 1}</span>}</span>)
+const Chips = ({ list, kind, project }: { list: Array<[string, string]>; kind: 'rl' | 'pi'; project?: string | null }) => (list.length === 0 ? null
+  : <span className="el-chips"><PopLink kind={kind} no={list[0][0]} project={project}><span className="el-mini"><b>{list[0][0]}</b>{list[0][1] && ` ${list[0][1]}`}</span></PopLink>{list.length > 1 && <span className="el-more">+{list.length - 1}</span>}</span>)
 
 /** The ticket on the live site (Andhra Pradesh, Care 360): its field status, kept on the complaint, and the service report. */
 function LiveTicket({ r }: { r: Row }) {
@@ -1015,8 +1016,8 @@ function Detail({ r, me, onClose, onChanged }: { r: Row; me: Me; onClose: () => 
             {line('TAT', `${tatOf(r)} days`)}
             {!liveId(r.ticket_no, r.project) && r.field && <div className="el-dl"><dt>In field</dt><dd><FieldBadge f={r.field} />{r.field.closed && r.field.closed_on && ` ${showDay(r.field.closed_on)}`}</dd></div>}
             <LiveTicket r={r} />
-            {r.rl && <div className="el-dl"><dt>Revive Lab</dt><dd className="el-stack">{r.rl.map(x => <span key={x.code}><b>{x.code}</b> · {said(x.status)}{x.spare && ` · ${x.spare}`}</span>)}</dd></div>}
-            {r.pi && <div className="el-dl"><dt>PI</dt><dd className="el-stack">{r.pi.map(x => <span key={x.no}><b>{x.no}</b>{x.status && ` · ${x.status}`}</span>)}</dd></div>}
+            {r.rl && <div className="el-dl"><dt>Revive Lab</dt><dd className="el-stack">{r.rl.map(x => <PopLink key={x.code} kind="rl" no={x.code}><b>{x.code}</b> · {said(x.status)}{x.spare && ` · ${x.spare}`}</PopLink>)}</dd></div>}
+            {r.pi && <div className="el-dl"><dt>PI</dt><dd className="el-stack">{r.pi.map(x => <PopLink key={x.no} kind="pi" no={x.no} project={r.project}><b>{x.no}</b>{x.status && ` · ${x.status}`}</PopLink>)}</dd></div>}
           </dl>
         )}
         {editing && <Fields f={f} set={set} edit minDay={minDay} />}

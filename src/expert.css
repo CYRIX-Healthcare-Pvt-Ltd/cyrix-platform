@@ -486,3 +486,42 @@ button.el-kpi:hover .el-kpi-more { color: var(--ink-700); }
 /* No scrollbar on the tab row (the user, 9 Dec: "what is that scroll?") */
 .el-tabs-u { overflow-y: hidden; scrollbar-width: none; }
 .el-tabs-u::-webkit-scrollbar { display: none; }
+
+/* Revive Lab and PI pop-ups, as the ticket tracker's (9 Dec) */
+.tp-link { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-decoration-color: var(--ink-300); text-underline-offset: 3px; }
+.tp-link:hover { text-decoration-color: currentColor; }
+.tp-back { z-index: 30; }
+.tp-pop { width: min(560px, 100%); }
+@media (min-width: 900px) {
+  .tp-pop { width: min(1100px, 94vw); }
+  .tp-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; align-items: start; }
+  .tp-facts { margin-bottom: 0 !important; }
+  .tp-side { border-left: 1px solid var(--ink-200); padding-left: 24px; }
+}
+.tp-badge { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); }
+.tp-sub { margin: 0 0 14px; font-size: 13px; color: var(--ink-500); }
+.tp-err { color: #dc2626; font-size: 13px; font-weight: 600; }
+.tp-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; font-size: 13.5px; color: var(--ink-900); margin-bottom: 16px; }
+.tp-facts span { display: block; font-size: 12px; color: var(--ink-500); }
+.tp-h { font-size: 13px; color: var(--ink-500); font-weight: 600; margin: 0 0 6px; }
+.tp-tl { list-style: none; margin: 0; padding: 0; }
+.tp-tl li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--ink-100); font-size: 13.5px; color: var(--ink-900); }
+.tp-tl li > i { position: relative; z-index: 1; width: 10px; height: 10px; border-radius: 50%; margin: 5px 0 0 1px; background: var(--c); }
+.tp-tl li::before { content: ""; position: absolute; left: 5px; top: 18px; bottom: -9px; width: 2px; background: var(--ink-100); }
+.tp-tl li:last-child::before { display: none; }
+.tp-tl li.now { border-top: 0; margin: 4px -8px 0; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--c) 12%, transparent); }
+.tp-tl li.now::before { left: 13px; }
+.tp-tl li.now > i { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.tp-tl li.now b, .tp-tl li.now time { color: var(--c); }
+.tp-now { font-size: 11px; font-weight: 600; color: #fff; background: var(--c); padding: 1px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+.tp-tl p { margin: 2px 0 0; color: var(--ink-500); font-size: 12.5px; white-space: pre-line; }
+.tp-tl time, .tp-by { font-size: 12px; color: var(--ink-500); white-space: nowrap; }
+@media (max-width: 640px) { .tp-facts { grid-template-columns: minmax(0, 1fr); } .tp-tl li { grid-template-columns: 12px minmax(0, 1fr); } .tp-tl time { grid-column: 2; } }
+/* The whole chip opens it, no underline (the user, 9 Dec) */
+.tp-link { text-decoration: none; font-weight: inherit; text-align: left; border-radius: 6px; }
+.tp-link:hover .el-mini { background: var(--ink-100); }
+.el-stack .tp-link { display: block; }
+.el-stack .tp-link:hover { color: var(--s2, #257de0); }
+/* Small hover on the chip itself instead of the big tooltip (the user, 9 Dec) */
+.tp-link .el-mini { transition: background-color 120ms, box-shadow 120ms; }
+.tp-link:hover .el-mini { background: var(--ink-100); box-shadow: inset 0 0 0 1px var(--ink-300); }
