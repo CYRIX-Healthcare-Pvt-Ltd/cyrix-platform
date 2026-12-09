@@ -20,7 +20,7 @@ import './expert.css'
  * team's (summary, engineer filter, Excel, Delete) — the old app's Manager login.
  */
 
-interface Me { role?: 'engineer' | 'manager' | 'observer' | 'admin'; add: boolean; team: boolean; all: boolean; delete?: boolean; name: string; ecode: string }
+interface Me { role?: 'engineer' | 'manager' | 'observer' | 'admin'; admin?: boolean; add: boolean; team: boolean; all: boolean; delete?: boolean; name: string; ecode: string }
 interface Row {
   id: number; cel_no: string; employee_id: string | null; ecode: string | null; name: string | null
   mode: string | null; logged_at: string; call_mode: string | null; project: string | null; barcode: string | null
@@ -187,7 +187,7 @@ export default function ExpertLink() {
   ]
   const frame = (body: ReactNode) => (
     <KitFrame app="Expert Link" appCode="expert" items={items}
-      user={me ? { name: me.name, code: me.ecode, role: me.role ? me.role[0].toUpperCase() + me.role.slice(1) : 'Expert Link' } : undefined}
+      user={me ? { name: me.name, code: me.ecode, role: me.role ? me.role[0].toUpperCase() + me.role.slice(1) + (me.admin && me.role !== 'admin' ? ' · Admin' : '') : 'Expert Link' } : undefined}
       onSignOut={() => { void supabase.auth.signOut().finally(() => window.location.assign('/')) }}
       onTheme={setTheme} loadModules={portalModules}
       actions={<ThemeToggle />}>
