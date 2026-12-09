@@ -461,6 +461,7 @@ body {
 /* Pulse and Projects were the black default with the fallback grid icon (the user, 4 Dec: "repetitive icons"). */
 .tile[data-module='pulse'] .tile-icon { background: #4f46e5; --glow: rgba(79, 70, 229, 0.7); }  /* indigo */
 .tile[data-module='projects'] .tile-icon { background: #c2410c; --glow: rgba(194, 65, 12, 0.7); }  /* burnt orange */
+.tile[data-module='expert'] .tile-icon { background: #0f766e; --glow: rgba(15, 118, 110, 0.7); }  /* deep teal */
 
 /*
  * Roughly a third of the wheel apart, deliberately.

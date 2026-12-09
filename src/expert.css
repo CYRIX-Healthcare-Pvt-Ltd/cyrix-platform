@@ -1,0 +1,306 @@
+/* app.cyrix.in/expert — see ExpertLink.tsx. Colours from the portal's ink ramp, so dark mode follows. */
+/* Inside the shared Cyrix frame (kit/KitFrame.tsx, as Cyra): its --kf-* colours point at the portal's ink ramp. */
+:root .kf-shell, :root .kf-switch {
+  --kf-surface: var(--white); --kf-page: var(--page); --kf-border: var(--ink-200); --kf-text: var(--ink-900);
+  --kf-text-2: var(--ink-700); --kf-muted: var(--ink-500); --kf-wash: var(--ink-100); --kf-red: var(--red-600);
+}
+.el {
+  --blue: #2563eb; --green: #16a34a; --amber: #d97706; --red: var(--red-600);
+  color: var(--ink-900); font-family: var(--sans);
+}
+.el-head { margin: 0.4rem 0 1rem; }
+.el-eyebrow { margin: 0; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-500); }
+.el-head h1 { margin: 0.15rem 0 0; display: flex; align-items: baseline; gap: 0.6rem; font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; color: var(--ink-950); }
+.el-head .el-count { font-size: 0.95rem; font-weight: 500; color: var(--ink-500); }
+@media (max-width: 599px) { .el-head h1 { font-size: 1.3rem; } }
+.el-main { max-width: 1400px; margin: 0 auto; padding: 1rem 24px 2rem; }
+@media (max-width: 599px) { .el-main { padding: 0.75rem 14px 1.5rem; } }
+.el-note { display: flex; align-items: center; justify-content: center; gap: 0.5rem; color: var(--ink-500); margin: 1.5rem 0; font-size: 0.9rem; }
+.el-err {
+  margin: 0.75rem 0 0; padding: 0.6rem 0.8rem; border-radius: 10px; font-size: 0.85rem;
+  color: var(--error-ink); background: var(--error-bg); border: 1px solid var(--error-line);
+}
+.el-none { margin: 0; color: var(--ink-500); font-size: 0.85rem; }
+.el-spacer { flex: 1; }
+
+/* Period and filters */
+.el-period { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.el-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--ink-100); }
+.el-seg button { border: 0; background: none; padding: 0.4rem 0.85rem; border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 600; color: var(--ink-700); cursor: pointer; }
+.el-seg button.on { background: var(--white); color: var(--ink-950); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.el-dates { display: flex; gap: 0.5rem; }
+.el-dates label { display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--ink-500); }
+.el-dates input, .el-tools select, .el-search input, .el-field input, .el-field select, .el-field textarea {
+  box-sizing: border-box; border: 1px solid var(--ink-200); border-radius: 10px; background: var(--white); color: var(--ink-900);
+  font: inherit; font-size: 16px;
+}
+.el-dates input { height: 2.3rem; padding: 0 0.5rem; font-size: 0.85rem; }
+.el-icon { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border: 1px solid var(--ink-200); border-radius: 999px; background: var(--white); color: var(--ink-700); cursor: pointer; }
+.el-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
+.el-tools select { height: 2.4rem; padding: 0 0.7rem; font-size: 0.85rem; max-width: 220px; }
+.el-search { position: relative; flex: 1 1 220px; max-width: 340px; }
+.el-search svg { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: var(--ink-500); }
+.el-search input { width: 100%; height: 2.4rem; padding: 0 0.8rem 0 2.1rem; font-size: 0.9rem; }
+.el-chip { display: inline-flex; align-items: center; gap: 0.3rem; height: 2.2rem; padding: 0 0.7rem; border-radius: 999px; border: 1px solid var(--ink-300); background: var(--ink-100); color: var(--ink-900); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.el-link { border: 0; background: none; color: var(--red); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.el-count-line { font-size: 0.85rem; color: var(--ink-500); }
+.el-count-line b { color: var(--ink-900); }
+
+/* Buttons */
+.el-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.el-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; height: 2.6rem; padding: 0 1.1rem;
+  border-radius: 10px; border: 1px solid var(--ink-200); background: var(--white); color: var(--ink-900);
+  font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+}
+.el-btn.primary { background: var(--ink-950); border-color: var(--ink-950); color: var(--white); }
+.el-btn.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.el-btn:disabled { opacity: 0.55; cursor: default; }
+
+/* Summary */
+.el-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 0.9rem; }
+.el-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.8rem 0.9rem; text-align: left;
+  border: 1px solid var(--ink-200); border-radius: 14px; background: var(--white); color: inherit; font: inherit;
+}
+button.el-tile { cursor: pointer; }
+button.el-tile:hover { border-color: var(--ink-500); }
+.el-tile-label { font-size: 0.75rem; color: var(--ink-500); font-weight: 600; }
+.el-tile b { font-size: 1.5rem; line-height: 1.1; }
+.el-tile b small { font-size: 0.75rem; color: var(--ink-500); font-weight: 500; }
+.t-red { color: var(--red); } .t-green { color: var(--green); }
+.el-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0.75rem; }
+.el-card { padding: 0.9rem; border: 1px solid var(--ink-200); border-radius: 14px; background: var(--white); min-width: 0; }
+.el-card h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font-size: 0.9rem; }
+.el-key { margin-left: auto; display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 500; color: var(--ink-500); }
+.el-key i { width: 0.6rem; height: 0.6rem; border-radius: 2px; display: inline-block; }
+.el-bar-row {
+  display: grid; grid-template-columns: minmax(0, 9rem) 1fr 2.5rem; align-items: center; gap: 0.5rem; width: 100%;
+  padding: 0.3rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left;
+}
+button.el-bar-row { cursor: pointer; }
+button.el-bar-row:disabled { cursor: default; opacity: 0.6; }
+.el-bar-row.two { grid-template-columns: minmax(0, 8rem) 1fr 2.4rem 2.4rem; }
+.el-bar-row b, .el-num { text-align: right; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.el-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; color: var(--ink-700); border: 0; background: none; padding: 0; font-family: inherit; text-align: left; cursor: pointer; }
+.el-num { border: 0; background: none; padding: 0; font-family: inherit; font-weight: 700; color: var(--ink-900); cursor: pointer; }
+.el-num.red { color: var(--red); }
+.el-num:disabled { opacity: 0.4; cursor: default; }
+.el-bar-track { position: relative; height: 0.6rem; border-radius: 999px; background: var(--ink-100); overflow: hidden; }
+.el-bar-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; }
+.b-blue { background: var(--blue); } .b-red { background: var(--red); } .b-amber { background: var(--amber); } .b-green { background: var(--green); }
+
+/* Form */
+.el-panel { padding: 1rem; border: 1px solid var(--ink-200); border-radius: 14px; background: var(--white); }
+.el-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.el-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.el-field > span { font-size: 0.78rem; font-weight: 600; color: var(--ink-700); }
+.el-field input, .el-field select { height: 2.75rem; padding: 0 0.7rem; width: 100%; }
+.el-field textarea { min-height: 5.5rem; padding: 0.6rem 0.7rem; width: 100%; resize: vertical; }
+.el-field.full { grid-column: 1 / -1; }
+.el-field.amber input { border-color: var(--amber); }
+
+/* Table (wide screens) and cards (phones) */
+.el-table-wrap { overflow-x: auto; border: 1px solid var(--ink-200); border-radius: 14px; background: var(--white); }
+.el-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.el-table th { position: sticky; top: 0; background: var(--ink-50); text-align: left; padding: 0; border-bottom: 1px solid var(--ink-200); white-space: nowrap; }
+.el-table th button { border: 0; background: none; padding: 0.6rem 0.7rem; font: inherit; font-weight: 700; color: var(--ink-700); cursor: pointer; }
+.el-table td { padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--ink-100); white-space: nowrap; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
+.el-table tr { cursor: pointer; }
+.el-table tbody tr:hover { background: var(--ink-50); }
+.el-badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+.el-badge.ok { color: var(--ok-ink); background: var(--ok-bg); }
+.el-badge.open { color: var(--error-ink); background: var(--error-bg); }
+.el-list { display: none; list-style: none; margin: 0; padding: 0; }
+.el-list li { margin-bottom: 0.5rem; }
+.el-item {
+  display: flex; flex-direction: column; gap: 0.2rem; width: 100%; padding: 0.75rem 0.85rem; text-align: left;
+  border: 1px solid var(--ink-200); border-radius: 12px; background: var(--white); color: inherit; font: inherit; cursor: pointer;
+}
+.el-item-top { display: flex; align-items: center; gap: 0.5rem; }
+.el-tat { margin-left: auto; font-size: 0.8rem; font-weight: 700; color: var(--ink-700); }
+.el-item-main { font-weight: 600; font-size: 0.92rem; }
+.el-item-sub { font-size: 0.8rem; color: var(--ink-500); }
+
+/* Sheet and asks */
+.el-sheet-back, .el-ask-back { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.45); padding: 16px; }
+.el-ask-back { z-index: 30; }
+.el-sheet { width: min(760px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 1rem; border-radius: 16px; background: var(--white); box-sizing: border-box; }
+.el-sheet .el-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.el-sheet-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; font-size: 1.05rem; }
+.el-dls { margin: 0; display: grid; gap: 0.1rem; }
+.el-dl { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.5rem; padding: 0.4rem 0; border-bottom: 1px solid var(--ink-100); font-size: 0.88rem; }
+.el-dl dt { color: var(--ink-500); }
+.el-dl dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.el-ask { width: min(400px, 100%); padding: 1.1rem; border-radius: 16px; background: var(--white); box-sizing: border-box; }
+.el-ask b { font-size: 1rem; }
+.el-ask p { margin: 0.4rem 0 0; color: var(--ink-700); font-size: 0.88rem; }
+
+@media (max-width: 899px) {
+  .el-table-wrap { display: none; }
+  .el-list { display: block; }
+  .el-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .el-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .el-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .el-cards { grid-template-columns: 1fr; }
+  .el-form, .el-sheet .el-form { grid-template-columns: 1fr; }
+  .el-tools select { flex: 1 1 45%; max-width: none; }
+  .el-search { max-width: none; flex-basis: 100%; }
+  .el-sheet-back { align-items: flex-end; padding: 0; }
+  .el-sheet { border-radius: 16px 16px 0 0; max-height: 92vh; }
+  .el-dl { grid-template-columns: 6.5rem 1fr; }
+}
+
+.el-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.el-mini { font-size: 12px; padding: 2px 6px; border-radius: 6px; background: var(--el-soft, rgba(127,127,127,0.12)); white-space: nowrap; }
+.el-item-more { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.el-stack { display: flex; flex-direction: column; gap: 4px; }
+.el-report { max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid rgba(127,127,127,0.3); display: block; }
+.el-found { display: flex; align-items: center; gap: 4px; font-size: 12px; margin-top: 4px; }
+.el-found.ok { color: #15803d; }
+.el-found.none { color: #b91c1c; }
+
+.el-more { font-size: 12px; color: var(--ink-500); font-weight: 600; }
+.el-table td { white-space: nowrap; max-width: 16rem; overflow: hidden; text-overflow: ellipsis; }
+
+/* All columns, a header that stays (the table scrolls inside its own box, both ways), first column pinned. */
+.el-table-wrap { max-height: calc(100vh - 15rem); max-height: calc(100dvh - 15rem); overflow: auto; }
+.el-table th { z-index: 2; background: var(--ink-100); }
+.el-table th:first-child, .el-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--white); }
+.el-table th:first-child { z-index: 3; background: var(--ink-100); }
+.el-table td:first-child { font-weight: 600; }
+.el-pick-wrap { position: relative; }
+.el-picker {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: min(34rem, 92vw); max-height: 70vh; overflow: auto;
+  padding: 0.9rem; border: 1px solid var(--ink-200); border-radius: 14px; background: var(--white); box-shadow: 0 20px 40px -12px rgb(0 0 0 / 0.3);
+}
+.el-picker-head { display: flex; align-items: baseline; gap: 0.6rem; margin-bottom: 0.5rem; }
+.el-picker-head span { color: var(--ink-500); font-size: 0.8rem; flex: 1; }
+.el-picker fieldset { border: 0; margin: 0 0 0.6rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.2rem 0.8rem; }
+.el-picker legend { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-500); margin-bottom: 0.35rem; }
+.el-picker label { display: flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; padding: 0.2rem 0; cursor: pointer; }
+.el-picker label.locked { color: var(--ink-500); cursor: default; }
+.el-picker input { width: 16px; height: 16px; accent-color: var(--red-600); }
+@media (max-width: 899px) { .el-desk { display: none; } }
+
+/* Plain rows, as Cyra's tables (the user, 9 Dec: "why this colors?"): colour only on the badges and a late TAT. */
+.el-table th, .el-table th:first-child { background: var(--white); border-bottom: 1px solid var(--ink-200); }
+.el-table th button { font-weight: 600; color: var(--ink-500); }
+.el-table td { border-bottom: 1px solid var(--ink-200); }
+.el-table tbody tr:last-child td { border-bottom: 0; }
+.el-table tbody tr { cursor: pointer; transition: background-color 120ms; }
+.el-table tbody tr:hover, .el-table tbody tr:hover td:first-child { background: var(--ink-50); }
+.el-table td:first-child { font-weight: 500; }
+.el-late { color: var(--red); font-weight: 600; }
+.el-table-wrap { max-height: none; }
+@media (min-width: 900px) { .el-table-wrap { max-height: calc(100dvh - 15rem); } }
+
+/*
+ * Cyra's own sizes (the user, 9 Dec: "not in our cyra standard"; app/src/index.css + AdminSummaryPage in Cyrix-Cyra):
+ * white page, eyebrow 11 px, title 24 px, 36 px controls with 8 px corners, a bordered segment switch whose chosen
+ * part is filled, outline buttons in 12 px semibold with a sky hover, cards with 10 px corners.
+ */
+:root .kf-shell { --kf-page: var(--white); }
+.el { --sky: #0ea5e9; }
+.el-main { max-width: 1400px; padding: 1.5rem 24px 2rem; }
+.el-head { margin: 0 0 0.75rem; }
+.el-eyebrow { font-size: 11px; letter-spacing: 0.14em; margin-bottom: 0.5rem; }
+.el-head h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; }
+.el-head .el-count { font-size: 0.85rem; }
+
+.el-period { gap: 0.5rem; margin-bottom: 0.75rem; }
+.el-seg { padding: 2px; border-radius: 6px; border: 1px solid var(--ink-200); background: none; }
+.el-seg button { min-height: 2.25rem; padding: 0 0.75rem; border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--ink-500); transition: background-color 120ms, color 120ms; }
+.el-seg button:hover { background: color-mix(in srgb, var(--sky) 10%, transparent); color: var(--ink-900); }
+.el-seg button.on { background: var(--ink-950); color: var(--white); box-shadow: none; }
+.el-icon { width: 2.25rem; height: 2.25rem; border-radius: 8px; background: none; }
+.el-icon:hover { border-color: var(--sky); background: color-mix(in srgb, var(--sky) 10%, transparent); }
+
+.el-tools { gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+.el-dates input, .el-tools select, .el-search input, .el-field input, .el-field select, .el-field textarea {
+  border-radius: 8px; border-color: var(--ink-300); background: var(--white); font-size: 14px;
+}
+.el-dates input:focus, .el-tools select:focus, .el-search input:focus, .el-field input:focus, .el-field select:focus, .el-field textarea:focus { outline: none; border-color: var(--ink-950); }
+.el-tools select { height: 2.25rem; padding: 0 0.6rem; font-size: 14px; max-width: 12rem; }
+.el-search { flex: 1 1 14rem; max-width: none; }
+.el-search input { height: 2.25rem; font-size: 14px; }
+.el-count-line { font-size: 12px; white-space: nowrap; }
+
+.el-btn {
+  min-height: 2.25rem; height: auto; padding: 0 0.75rem; gap: 0.375rem; border-radius: 6px; border: 1px solid var(--ink-200);
+  background: none; font-size: 12px; font-weight: 600; color: var(--ink-900); transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+.el-btn:hover:not(:disabled) { border-color: var(--sky); background: color-mix(in srgb, var(--sky) 10%, transparent); color: #0369a1; }
+:root[data-theme='dark'] .el-btn:hover:not(:disabled) { color: #7dd3fc; }
+.el-btn:active:not(:disabled) { transform: scale(0.98); }
+.el-btn.primary { background: var(--ink-950); border-color: var(--ink-950); color: var(--white); }
+.el-btn.primary:hover:not(:disabled) { background: var(--ink-950); border-color: var(--ink-950); color: var(--white); opacity: 0.9; }
+.el-btn.danger { color: var(--red); }
+
+.el-card, .el-tile, .el-table-wrap, .el-picker { border-radius: 10px; border-color: var(--ink-200); }
+.el-tile { padding: 0.75rem 1rem; }
+.el-tile-label { font-size: 12px; font-weight: 500; }
+.el-card h3 { font-size: 1rem; font-weight: 600; }
+.el-table { font-size: 14px; }
+.el-table th button { font-size: 12px; }
+
+/* Excel's own green, as Travel's Excel button (the user, 9 Dec: "where is excel green?"). */
+.el-btn.excel, .el-btn.excel:hover:not(:disabled) { background: #217346; border-color: #217346; color: #fff; }
+.el-btn.excel:hover:not(:disabled) { background: #1a5c38; border-color: #1a5c38; }
+/* Full width like Cyra's pages: zoomed out, the table uses the room instead of staying in a 1400 px column. */
+.el-main { max-width: none; }
+
+/* The period switch on the title's row, at its end (the user, 9 Dec). */
+.el-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
+.el-head .el-period { margin: 0; justify-content: flex-end; }
+/* The frame's own column limit off, as Cyra does (app/src/index.css): every page brings its own padding. */
+.kf-shell .kf-main { max-width: none; }
+
+/*
+ * Revive Lab's own standard (the user, 9 Dec: "check with revive lab ... ui standard is same or not"; Cyrix-Revive-Lab
+ * src/index.css + components/kit/DataTable.tsx + pages/Tickets.tsx): grey canvas under white cards, a 20 px title with
+ * no eyebrow, a grey segment switch whose chosen part is white, 14 px controls with 8 px corners, 12 px card corners,
+ * a grey table head in small capitals, Excel in Excel's green.
+ */
+:root .kf-shell { --kf-page: var(--page); }
+.el-main { padding: 1.5rem 24px 2rem; }
+@media (max-width: 599px) { .el-main { padding: 1.5rem 16px 7rem; } }
+.el-head { margin: 0 0 1.25rem; }
+.el-head h1 { font-size: 1.25rem; font-weight: 600; letter-spacing: 0; color: var(--ink-900); }
+.el-head .el-count { font-size: 0.875rem; font-weight: 500; }
+
+.el-seg { padding: 2px; border-radius: 8px; border: 1px solid var(--ink-200); background: var(--ink-50); }
+.el-seg button { min-height: 0; padding: 0.375rem 1rem; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--ink-500); }
+.el-seg button:hover { background: none; color: var(--ink-900); }
+.el-seg button.on { background: var(--white); color: var(--ink-900); box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+.el-icon { width: 2.25rem; height: 2.25rem; border-radius: 8px; border-color: var(--ink-200); background: var(--white); }
+.el-icon:hover { border-color: var(--ink-300); background: var(--ink-50); }
+
+.el-dates input, .el-tools select, .el-search input, .el-field input, .el-field select, .el-field textarea {
+  border-radius: 8px; border-color: var(--ink-200); background: var(--white); font-size: 14px;
+}
+.el-dates input:focus, .el-tools select:focus, .el-search input:focus, .el-field input:focus, .el-field select:focus, .el-field textarea:focus { border-color: var(--ink-500); }
+
+.el-btn { min-height: 2.25rem; padding: 0 0.75rem; gap: 0.375rem; border-radius: 8px; border-color: var(--ink-200); background: var(--white); font-size: 14px; font-weight: 500; color: var(--ink-700); }
+.el-btn:hover:not(:disabled) { border-color: var(--ink-300); background: var(--ink-50); color: var(--ink-900); }
+:root[data-theme='dark'] .el-btn:hover:not(:disabled) { color: var(--ink-900); }
+.el-btn.primary, .el-btn.primary:hover:not(:disabled) { background: var(--ink-950); border-color: var(--ink-950); color: var(--white); }
+.el-btn.excel, .el-btn.excel:hover:not(:disabled) { background: #217346; border-color: #217346; color: #fff; }
+.el-btn.excel:hover:not(:disabled) { background: #1a5c38; border-color: #1a5c38; }
+
+.el-card, .el-tile, .el-table-wrap, .el-picker { border-radius: 12px; border-color: var(--ink-200); background: var(--white); }
+
+.el-table { font-size: 14px; }
+.el-table th, .el-table th:first-child { background: var(--ink-50); border-bottom: 1px solid var(--ink-200); }
+.el-table th button { padding: 0.625rem 0.75rem; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em; color: var(--ink-500); }
+.el-table th button:hover { color: var(--ink-900); }
+.el-table td { padding: 0.625rem 0.75rem; color: var(--ink-900); border-bottom: 1px solid var(--ink-100); }
+.el-table td:first-child { font-weight: 500; }
+.el-table tbody tr:hover, .el-table tbody tr:hover td:first-child { background: var(--ink-50); }
+.el-by { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.el-by.cel { background: color-mix(in srgb, #0f766e 14%, transparent); color: #0f766e; }
+:root[data-theme='dark'] .el-by.cel { color: #5eead4; }
+.el-by.other { background: var(--ink-100); color: var(--ink-700); }
+.el-by.none { color: var(--ink-500); font-weight: 500; }
