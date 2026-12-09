@@ -312,6 +312,7 @@ function Summary({ rows, team, eng, equip, onList }: { rows: Row[]; team: boolea
   }, [data])
   const byEl = s.by[0].n
   const [drill, setDrill] = useState<Drill | null>(null)
+  const [hot, setHot] = useState<string | null>(null)
 
   if (!s.total) return <p className="el-note">No complaints in this period</p>
   return (
@@ -337,7 +338,7 @@ function Summary({ rows, team, eng, equip, onList }: { rows: Row[]; team: boolea
               const max = Math.max(1, ...s.month.map(m => m[1].total))
               return s.month.map(([k, v]) => (
                 <button key={k} className="el-col" role="listitem" onClick={() => onList({ ...base, month: k })}
-                  title={`${monthName(k)}: ${v.total} complaints, ${v.open} open`}>
+                  data-tip={`${monthName(k)} · ${v.total} complaints · ${v.open} open`}>
                   <span className="el-col-n">{v.total}</span>
                   <span className="el-col-bar" style={{ height: `${Math.max(4, (v.total / max) * 100)}%` }}>
                     {v.open > 0 && <span className="el-col-open" style={{ height: `${(v.open / v.total) * 100}%` }} />}
@@ -353,14 +354,12 @@ function Summary({ rows, team, eng, equip, onList }: { rows: Row[]; team: boolea
         <section className="el-panel">
           <h3>How they were closed</h3>
           <div className="el-ring-wrap">
-            <div className="el-ring" style={{ background: ringOf(s.by, s.closed) }} role="img"
-              aria-label={s.by.map(b => `${b.label} ${b.n}`).join(', ')}>
-              <div><b>{s.closed.toLocaleString('en-IN')}</b><span>closed</span></div>
-            </div>
+            <Donut by={s.by} total={s.closed} hot={hot} onHot={setHot} onPick={k => onList({ ...base, closedBy: k })} />
             <ul className="el-ring-key">
               {s.by.filter(b => b.n).map(b => (
                 <li key={b.label}>
-                  <button onClick={() => b.key && onList({ ...base, closedBy: b.key })} disabled={!b.key}>
+                  <button className={hot === b.label ? 'hot' : ''} onMouseEnter={() => setHot(b.label)} onMouseLeave={() => setHot(null)}
+                    onClick={() => b.key && onList({ ...base, closedBy: b.key })} disabled={!b.key}>
                     <i className={b.cls} /><span>{b.label}</span><b>{b.n.toLocaleString('en-IN')}</b><em>{b.n && pct(b.n, s.closed) === 0 ? '<1' : pct(b.n, s.closed)}%</em>
                   </button>
                 </li>
@@ -378,7 +377,7 @@ function Summary({ rows, team, eng, equip, onList }: { rows: Row[]; team: boolea
               <div className="el-age" role="list">
                 {([['le3', '≤ 3 days', 'good'], ['4to7', '4–7 days', 'warn'], ['gt7', '> 7 days', 'crit']] as const).map(([k, l, c]) => s.aging[k] > 0 && (
                   <button key={k} role="listitem" className={`el-age-seg ${c}`} style={{ flexGrow: s.aging[k] }} onClick={() => onList({ ...base, aging: k })}
-                    title={`${l}: ${s.aging[k]}`}>
+                    data-tip={`${s.aging[k]} open ${l}`}>
                     <b>{s.aging[k]}</b><span>{l}</span>
                   </button>
                 ))}
@@ -420,11 +419,36 @@ function Summary({ rows, team, eng, equip, onList }: { rows: Row[]; team: boolea
   )
 }
 
-const ringOf = (by: Array<{ n: number; cls: string }>, total: number) => {
-  if (!total) return 'var(--ink-100)'
+/* The closing ring as slices (the user, 9 Dec: "on hover 3d beautifully"): the slice under the pointer, or its legend
+   line, lifts out with a shadow and the middle says what it is. */
+const SLICE: Record<string, string> = { c1: 'var(--s1)', c2: 'var(--s2)', c3: 'var(--s3)', c0: 'var(--ink-300)' }
+function Donut({ by, total, hot, onHot, onPick }: { by: Array<{ key: string; label: string; cls: string; n: number }>; total: number; hot: string | null; onHot: (l: string | null) => void; onPick: (k: string) => void }) {
+  const R = 70, r = 47, C = 80
+  const pt = (a: number, rad: number) => [C + rad * Math.sin(a), C - rad * Math.cos(a)]
   let at = 0
-  const col: Record<string, string> = { c1: 'var(--s1)', c2: 'var(--s2)', c3: 'var(--s3)', c0: 'var(--ink-300)' }
-  return `conic-gradient(${by.filter(b => b.n).map(b => { const from = at; at += (b.n / total) * 360; return `${col[b.cls]} ${from}deg ${at}deg` }).join(', ')})`
+  const parts = by.filter(b => b.n).map(b => {
+    const from = at, sweep = (b.n / Math.max(1, total)) * Math.PI * 2; at += sweep
+    const to = from + Math.min(sweep, Math.PI * 2 - 0.0001), big = to - from > Math.PI ? 1 : 0
+    const [x1, y1] = pt(from, R), [x2, y2] = pt(to, R), [x3, y3] = pt(to, r), [x4, y4] = pt(from, r)
+    const mid = (from + to) / 2
+    return { ...b, d: `M${x1} ${y1}A${R} ${R} 0 ${big} 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 ${big} 0 ${x4} ${y4}Z`, dx: Math.sin(mid) * 7, dy: -Math.cos(mid) * 7 }
+  })
+  const h = parts.find(p => p.label === hot)
+  return (
+    <div className="el-donut">
+      <svg viewBox="-10 -10 180 180" role="img" aria-label={parts.map(p => `${p.label} ${p.n}`).join(', ')}>
+        {parts.map(p => (
+          <path key={p.label} d={p.d} fill={SLICE[p.cls]} className={hot === p.label ? 'hot' : hot ? 'dim' : ''}
+            style={{ transform: hot === p.label ? `translate(${p.dx}px, ${p.dy}px) scale(1.04)` : undefined, transformOrigin: '80px 80px' }}
+            onMouseEnter={() => onHot(p.label)} onMouseLeave={() => onHot(null)} onClick={() => p.key && onPick(p.key)} />
+        ))}
+      </svg>
+      <div className="el-donut-mid">
+        {h ? <><b>{pct(h.n, total) || '<1'}%</b><span>{h.label}</span><em>{h.n.toLocaleString('en-IN')}</em></>
+          : <><b>{total.toLocaleString('en-IN')}</b><span>closed</span></>}
+      </div>
+    </div>
+  )
 }
 
 function Kpi({ icon, tone, label, value, unit, sub, more, onClick }: { icon: ReactNode; tone: string; label: string; value: string; unit?: string; sub?: string; more?: boolean; onClick?: () => void }) {
@@ -492,7 +516,7 @@ function Breakdown({ kind, rows, team, onKind, onClose, onList }: { kind: Drill;
         <ul className="el-drill-list">
           {list.map(x => (
             <li key={x.k || '-'}>
-              <button onClick={() => onList(filterOf(x.k))} title={`${by === 'month' ? monthName(x.k) : x.k || 'Not set'}: ${x.v}${kind === 'ftfr' ? '%' : ' days'} (${x.sub})`}>
+              <button onClick={() => onList(filterOf(x.k))}>
                 <span className="el-d-name">{by === 'month' ? monthName(x.k) : x.k || 'Not set'}</span>
                 <span className={`el-d-bar ${kind}`}>
                   <span style={{ width: `${Math.max(1, (x.v / max) * 100)}%` }} />
@@ -521,12 +545,12 @@ function Ranked({ title, rows, onPick, onOpen }: { title: string; rows: Array<[s
       <ul className="el-rank">
         {shown.map(([k, v]) => (
           <li key={k || '-'}>
-            <button className="el-rank-row" onClick={() => onPick(k)} title={`${k || 'Not set'}: ${v.total}, ${v.open} open`}>
+            <button className="el-rank-row" onClick={() => onPick(k)} data-tip={`${v.total} complaints · ${v.open} open`}>
               <span className="el-rank-name">{k || 'Not set'}</span>
               <span className="el-rank-bar"><span style={{ width: `${(v.total / max) * 100}%` }}><span style={{ width: `${(v.open / v.total) * 100}%` }} /></span></span>
               <b>{v.total.toLocaleString('en-IN')}</b>
             </button>
-            {v.open > 0 ? <button className="el-rank-open" onClick={() => onOpen(k)} title={`${v.open} open`}>{v.open}</button> : <span className="el-rank-open none" />}
+            {v.open > 0 ? <button className="el-rank-open" onClick={() => onOpen(k)} data-tip={`${v.open} open`}>{v.open}</button> : <span className="el-rank-open none" />}
           </li>
         ))}
       </ul>

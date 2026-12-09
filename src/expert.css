@@ -525,3 +525,48 @@ button.el-kpi:hover .el-kpi-more { color: var(--ink-700); }
 /* Small hover on the chip itself instead of the big tooltip (the user, 9 Dec) */
 .tp-link .el-mini { transition: background-color 120ms, box-shadow 120ms; }
 .tp-link:hover .el-mini { background: var(--ink-100); box-shadow: inset 0 0 0 1px var(--ink-300); }
+
+/* Hover: lifted, shadowed graph parts and a small styled tip (the user, 9 Dec) */
+.el-sum [data-tip] { position: relative; }
+.el-sum [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 5;
+  padding: 5px 9px; border-radius: 8px; background: var(--ink-900); color: var(--white); font-size: 12px; font-weight: 600; line-height: 1.3;
+  white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); animation: el-tip 120ms ease-out; }
+@keyframes el-tip { from { opacity: 0; transform: translate(-50%, 4px); } }
+
+.el-age { overflow: visible; perspective: 600px; }
+.el-age-seg { transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms, filter 180ms; }
+.el-age-seg:first-child { border-radius: 10px 0 0 10px; } .el-age-seg:last-child { border-radius: 0 10px 10px 0; } .el-age-seg:only-child { border-radius: 10px; }
+.el-age-seg:hover { transform: translateY(-4px) rotateX(8deg) scale(1.02); border-radius: 10px; z-index: 2; filter: brightness(1.08);
+  box-shadow: 0 10px 22px -6px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25); }
+
+.el-col-bar { transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms, filter 180ms;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--s2) 82%, #000) 0%, var(--s2) 40%, color-mix(in srgb, var(--s2) 85%, #fff) 100%); }
+.el-col:hover .el-col-bar { transform: translateY(-4px) scaleX(1.12); filter: brightness(1.1); box-shadow: 0 10px 18px -6px color-mix(in srgb, var(--s2) 60%, transparent); }
+.el-col:hover .el-col-n { color: var(--ink-900); font-weight: 700; }
+.el-col[data-tip]:hover::after { bottom: auto; top: -8px; transform: translate(-50%, -100%); }
+
+.el-rank-bar > span { transition: filter 150ms, box-shadow 150ms; }
+.el-rank-row:hover .el-rank-bar > span { filter: brightness(1.12); box-shadow: 0 3px 8px -2px color-mix(in srgb, var(--s2) 70%, transparent); }
+.el-rank-row[data-tip]:hover::after { left: auto; right: 0; transform: none; }
+
+.el-donut { position: relative; flex: none; width: 170px; height: 170px; }
+.el-donut svg { width: 100%; height: 100%; overflow: visible; }
+.el-donut path { cursor: pointer; stroke: var(--white); stroke-width: 1.5; transition: transform 200ms cubic-bezier(.2,.8,.2,1), opacity 200ms, filter 200ms; }
+.el-donut path.hot { filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.4)) brightness(1.08); }
+.el-donut path.dim { opacity: 0.45; }
+.el-donut-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
+.el-donut-mid b { font-size: 1.4rem; font-weight: 700; color: var(--ink-900); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.el-donut-mid span { font-size: 12px; color: var(--ink-500); max-width: 80px; }
+.el-donut-mid em { font-style: normal; font-size: 12px; color: var(--ink-700); font-weight: 600; }
+.el-ring-key button.hot { background: var(--ink-50); }
+@media (max-width: 599px) { .el-donut { width: 140px; height: 140px; } }
+/* Smaller text inside the ring (the user, 9 Dec) */
+.el-donut-mid b { font-size: 1.05rem; }
+.el-donut-mid span { font-size: 10.5px; max-width: 70px; line-height: 1.2; }
+.el-donut-mid em { font-size: 10.5px; }
+@media (max-width: 599px) { .el-donut-mid b { font-size: 0.95rem; } }
+/* Age bar keeps its shape on hover: only a lift and a shadow (the user, 9 Dec) */
+.el-age-seg:hover { transform: translateY(-3px); border-radius: 0; }
+.el-age-seg:first-child:hover { border-radius: 10px 0 0 10px; }
+.el-age-seg:last-child:hover { border-radius: 0 10px 10px 0; }
+.el-age-seg:only-child:hover { border-radius: 10px; }
