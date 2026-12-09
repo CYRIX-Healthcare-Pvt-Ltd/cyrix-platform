@@ -304,3 +304,23 @@ button.el-bar-row:disabled { cursor: default; opacity: 0.6; }
 :root[data-theme='dark'] .el-by.cel { color: #5eead4; }
 .el-by.other { background: var(--ink-100); color: var(--ink-700); }
 .el-by.none { color: var(--ink-500); font-weight: 500; }
+
+/*
+ * Dark as every module's dark (the user, 9 Dec: "why the background color is diff?"): Revive Lab's and Travel's
+ * near-black canvas under #17181c cards and their ink ramp, inside Expert Link only, so the portal home is untouched.
+ */
+:root[data-theme='dark'] .kf-shell, :root[data-theme='dark'] .kf-switch {
+  --page: #0d0e12; --white: #17181c;
+  --ink-50: #1e1f25; --ink-100: #26282f; --ink-200: #33363f; --ink-300: #4a4e59; --ink-500: #a0a5b1;
+  --ink-700: #d2d5dc; --ink-900: #f4f5f7; --ink-950: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .kf-shell, :root:not([data-theme='light']) .kf-switch {
+    --page: #0d0e12; --white: #17181c;
+    --ink-50: #1e1f25; --ink-100: #26282f; --ink-200: #33363f; --ink-300: #4a4e59; --ink-500: #a0a5b1;
+    --ink-700: #d2d5dc; --ink-900: #f4f5f7; --ink-950: #ffffff;
+  }
+}
+/* The primary button keeps dark text on its white face in dark. */
+:root[data-theme='dark'] .el-btn.primary { color: #0b0d10; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .el-btn.primary { color: #0b0d10; } }
