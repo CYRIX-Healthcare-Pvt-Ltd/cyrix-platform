@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Columns3, Download, LayoutDashboard, List, Loader2, Pencil, PlusCircle, RefreshCw, Search, Trash2, X } from 'lucide-react'
+import { ChevronRight, CircleAlert, CircleCheck, ClipboardList, Headset, Columns3, Download, LayoutDashboard, Timer, List, Loader2, Pencil, PlusCircle, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import KitFrame, { type KitItem, type KitModule } from './kit/KitFrame'
 import { go, useLocation } from './kit/router'
@@ -19,7 +19,7 @@ import './expert.css'
  * team's (summary, engineer filter, Excel, Delete) — the old app's Manager login.
  */
 
-interface Me { add: boolean; team: boolean; all: boolean; name: string; ecode: string }
+interface Me { role?: 'engineer' | 'manager' | 'observer' | 'admin'; add: boolean; team: boolean; all: boolean; delete?: boolean; name: string; ecode: string }
 interface Row {
   id: number; cel_no: string; employee_id: string | null; ecode: string | null; name: string | null
   mode: string | null; logged_at: string; call_mode: string | null; project: string | null; barcode: string | null
@@ -151,6 +151,8 @@ export default function ExpertLink() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [filter, setFilter] = useState<Filter>(NO_FILTER)
+  const [sumEng, setSumEng] = useState('')
+  const [sumEquip, setSumEquip] = useState('')
   const [note, setNote] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -184,7 +186,7 @@ export default function ExpertLink() {
   ]
   const frame = (body: ReactNode) => (
     <KitFrame app="Expert Link" appCode="expert" items={items}
-      user={me ? { name: me.name, code: me.ecode, role: 'Expert Link' } : undefined}
+      user={me ? { name: me.name, code: me.ecode, role: me.role ? me.role[0].toUpperCase() + me.role.slice(1) : 'Expert Link' } : undefined}
       onSignOut={() => { void supabase.auth.signOut().finally(() => window.location.assign('/')) }}
       onTheme={setTheme} loadModules={portalModules}
       actions={<ThemeToggle />}>
@@ -203,12 +205,26 @@ export default function ExpertLink() {
             <h1>{title}{tab !== 'new' && rows && <span className="el-count">{inRange.length.toLocaleString('en-IN')}</span>}</h1>
           </div>
           {tab !== 'new' && (
-            <PeriodBar period={period} from={from} to={to} onPeriod={setPeriod} onFrom={setFrom} onTo={setTo} onRefresh={() => void load()} />
+            <PeriodBar period={period} from={from} to={to} onPeriod={setPeriod} onFrom={setFrom} onTo={setTo} onRefresh={() => void load()}>
+              {/* The Summary's engineer and equipment filters beside the period (the user, 9 Dec). */}
+              {tab === 'summary' && me.team && (
+                <select className="el-sel" value={sumEng} onChange={e => setSumEng(e.target.value)} aria-label="Engineer">
+                  <option value="">All engineers</option>
+                  {engineers.map(n => <option key={n}>{n}</option>)}
+                </select>
+              )}
+              {tab === 'summary' && (
+                <select className="el-sel" value={sumEquip} onChange={e => setSumEquip(e.target.value)} aria-label="Equipment">
+                  <option value="">All equipment</option>
+                  {EQUIPMENT.map(n => <option key={n}>{n}</option>)}
+                </select>
+              )}
+            </PeriodBar>
           )}
         </header>
         {err && <p className="el-err">{err}</p>}
         {tab === 'new' && <NewComplaint onSent={no => { setNote(`${no} sent.`); void load().then(() => openList({})) }} />}
-        {tab === 'summary' && (rows ? <Summary rows={inRange} team={me.team} engineers={engineers} onList={openList} /> : <Spinner />)}
+        {tab === 'summary' && (rows ? <Summary rows={inRange} team={me.team} eng={sumEng} equip={sumEquip} onList={openList} /> : <Spinner />)}
         {tab === 'list' && (rows
           ? <Complaints rows={inRange} me={me} engineers={engineers} filter={filter} onFilter={setFilter}
               onChanged={msg => { setNote(msg); void load() }} />
@@ -230,9 +246,10 @@ async function portalModules(): Promise<KitModule[]> {
 
 const Spinner = () => <p className="el-note"><Loader2 className="spin" size={18} /> Loading…</p>
 
-function PeriodBar(p: { period: Period; from: string; to: string; onPeriod: (v: Period) => void; onFrom: (v: string) => void; onTo: (v: string) => void; onRefresh: () => void }) {
+function PeriodBar(p: { period: Period; from: string; to: string; onPeriod: (v: Period) => void; onFrom: (v: string) => void; onTo: (v: string) => void; onRefresh: () => void; children?: ReactNode }) {
   return (
     <div className="el-period">
+      {p.children}
       <div className="el-seg" role="group" aria-label="Period">
         {([['month', 'This month'], ['all', 'All time'], ['custom', 'Custom']] as Array<[Period, string]>).map(([k, l]) => (
           <button key={k} className={p.period === k ? 'on' : ''} onClick={() => p.onPeriod(k)}>{l}</button>
@@ -250,9 +267,21 @@ function PeriodBar(p: { period: Period; from: string; to: string; onPeriod: (v: 
 }
 
 /* ------------------------------------------------------------------ summary */
-function Summary({ rows, team, engineers, onList }: { rows: Row[]; team: boolean; engineers: string[]; onList: (f: Partial<Filter>) => void }) {
-  const [eng, setEng] = useState('')
-  const [equip, setEquip] = useState('')
+/*
+ * The Summary (the user, 9 Dec: "very beautiful and understandable, user friendly"). Five headline cards; the months
+ * as columns; how complaints were closed as a ring; what is open now, why, and the oldest; then where complaints come
+ * from. Every number opens the Complaints list with that filter. Colours: closing parties are the validated
+ * categorical trio (aqua, blue, orange), open is the status red, ages are good / warning / critical.
+ */
+const BY: Array<{ key: string; label: string; cls: string }> = [
+  { key: 'Closed by CEL', label: 'Expert Link', cls: 'c1' },
+  { key: 'Closed by Engineer', label: 'Engineer', cls: 'c2' },
+  { key: 'Closed by Revive Lab', label: 'Revive Lab', cls: 'c3' },
+  { key: '', label: 'Not recorded', cls: 'c0' },
+]
+const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0)
+
+function Summary({ rows, team, eng, equip, onList }: { rows: Row[]; team: boolean; eng: string; equip: string; onList: (f: Partial<Filter>) => void }) {
   const data = useMemo(() => rows.filter(r => (!eng || r.name === eng) && (!equip || (r.equipment ?? '') === equip)), [rows, eng, equip])
   const base = { eng, equipment: equip }
 
@@ -262,107 +291,245 @@ function Summary({ rows, team, engineers, onList }: { rows: Row[]; team: boolean
     const count = (xs: Row[], key: (r: Row) => string) => {
       const m = new Map<string, { total: number; open: number }>()
       for (const r of xs) {
-        const k = key(r) || '—'
+        const k = key(r)
         const v = m.get(k) ?? { total: 0, open: 0 }
         v.total++; if (r.status === 'Open') v.open++
         m.set(k, v)
       }
-      return [...m.entries()]
+      return [...m.entries()].sort((x, y) => y[1].total - x[1].total)
     }
-    const byTotal = (a: [string, { total: number }], b: [string, { total: number }]) => b[1].total - a[1].total
     const aging = { le3: 0, '4to7': 0, gt7: 0 }
     for (const r of open) { const t = tatOf(r); if (t <= 3) aging.le3++; else if (t <= 7) aging['4to7']++; else aging.gt7++ }
+    const by = BY.map(b => ({ ...b, n: closed.filter(r => (b.key ? r.closed_by === b.key : !BY.some(x => x.key && x.key === r.closed_by))).length }))
     return {
-      total: data.length, open: open.length, closed: closed.length, openTat: avg(open), closedTat: avg(closed),
-      project: count(data, r => r.project ?? '').sort(byTotal),
-      month: count(data, monthKey).sort((a, b) => b[0].localeCompare(a[0])),
-      equipment: count(data, r => r.equipment ?? '').sort(byTotal),
-      remark: count(open, r => r.cel_remark ?? '').sort(byTotal),
-      closedBy: count(closed, r => r.closed_by ?? '').sort(byTotal),
-      eng: count(data, r => r.name ?? '').sort(byTotal),
-      aging,
+      total: data.length, open: open.length, closed: closed.length, openTat: avg(open), closedTat: avg(closed), aging, by,
+      month: count(data, monthKey).sort((x, y) => x[0].localeCompare(y[0])).slice(-12),
+      project: count(data, r => r.project ?? ''), equipment: count(data, r => r.equipment ?? ''), eng: count(data, r => r.name ?? ''),
+      waiting: count(open, r => r.cel_remark ?? ''),
+      oldest: [...open].sort((x, y) => tatOf(y) - tatOf(x)).slice(0, 5),
     }
   }, [data])
+  const byEl = s.by[0].n
+  const [drill, setDrill] = useState<Drill | null>(null)
 
+  if (!s.total) return <p className="el-note">No complaints in this period</p>
   return (
+    <div className="el-sum">
+      <div className="el-kpis">
+        <Kpi icon={<ClipboardList />} tone="blue" label="Complaints" value={s.total.toLocaleString('en-IN')} onClick={() => onList(base)} />
+        <Kpi icon={<CircleAlert />} tone="red" label="Open" value={s.open.toLocaleString('en-IN')}
+          sub={s.aging.gt7 ? `${s.aging.gt7} over 7 days` : undefined} onClick={() => onList({ ...base, status: 'Open' })} />
+        <Kpi icon={<CircleCheck />} tone="green" label="Closed" value={s.closed.toLocaleString('en-IN')} sub={`${pct(s.closed, s.total)}%`}
+          onClick={() => onList({ ...base, status: 'Closed' })} />
+        {/* FTFR: logged by Expert Link and resolved by Expert Link itself, of every complaint logged (the user, 9 Dec). */}
+        <Kpi icon={<Headset />} tone="aqua" label="FTFR" value={`${pct(byEl, s.total)}%`} sub={`${byEl.toLocaleString('en-IN')} of ${s.total.toLocaleString('en-IN')}`}
+          more onClick={() => setDrill('ftfr')} />
+        <Kpi icon={<Timer />} tone="amber" label="Resolution TAT" value={`${s.closedTat}`} unit="days" sub={s.open ? `Open: ${s.openTat} days` : undefined}
+          more onClick={() => setDrill('tat')} />
+      </div>
+
+      <div className="el-grid two">
+        <section className="el-panel">
+          <h3>Complaints by month</h3>
+          <div className="el-cols" role="list">
+            {(() => {
+              const max = Math.max(1, ...s.month.map(m => m[1].total))
+              return s.month.map(([k, v]) => (
+                <button key={k} className="el-col" role="listitem" onClick={() => onList({ ...base, month: k })}
+                  title={`${monthName(k)}: ${v.total} complaints, ${v.open} open`}>
+                  <span className="el-col-n">{v.total}</span>
+                  <span className="el-col-bar" style={{ height: `${Math.max(4, (v.total / max) * 100)}%` }}>
+                    {v.open > 0 && <span className="el-col-open" style={{ height: `${(v.open / v.total) * 100}%` }} />}
+                  </span>
+                  <span className="el-col-k">{monthName(k).replace(/ \d+$/, '')}</span>
+                </button>
+              ))
+            })()}
+          </div>
+          <p className="el-legend"><i className="k-blue" /> Complaints <i className="k-red" /> Still open</p>
+        </section>
+
+        <section className="el-panel">
+          <h3>How they were closed</h3>
+          <div className="el-ring-wrap">
+            <div className="el-ring" style={{ background: ringOf(s.by, s.closed) }} role="img"
+              aria-label={s.by.map(b => `${b.label} ${b.n}`).join(', ')}>
+              <div><b>{s.closed.toLocaleString('en-IN')}</b><span>closed</span></div>
+            </div>
+            <ul className="el-ring-key">
+              {s.by.filter(b => b.n).map(b => (
+                <li key={b.label}>
+                  <button onClick={() => b.key && onList({ ...base, closedBy: b.key })} disabled={!b.key}>
+                    <i className={b.cls} /><span>{b.label}</span><b>{b.n.toLocaleString('en-IN')}</b><em>{b.n && pct(b.n, s.closed) === 0 ? '<1' : pct(b.n, s.closed)}%</em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <section className="el-panel">
+        <h3>Open now <span className="el-h-n">{s.open}</span></h3>
+        {s.open === 0 ? <p className="el-none">Nothing open</p> : (
+          <div className="el-open">
+            <div>
+              <div className="el-age" role="list">
+                {([['le3', '≤ 3 days', 'good'], ['4to7', '4–7 days', 'warn'], ['gt7', '> 7 days', 'crit']] as const).map(([k, l, c]) => s.aging[k] > 0 && (
+                  <button key={k} role="listitem" className={`el-age-seg ${c}`} style={{ flexGrow: s.aging[k] }} onClick={() => onList({ ...base, aging: k })}
+                    title={`${l}: ${s.aging[k]}`}>
+                    <b>{s.aging[k]}</b><span>{l}</span>
+                  </button>
+                ))}
+              </div>
+              <h4>Waiting on</h4>
+              <ul className="el-wait">
+                {s.waiting.map(([k, v]) => (
+                  <li key={k}><button onClick={() => onList({ ...base, status: 'Open', remark: k })}>
+                    <span>{k || 'Not set'}</span><b>{v.total}</b>
+                  </button></li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h4>Open longest</h4>
+              <ul className="el-oldest">
+                {s.oldest.map(r => (
+                  <li key={r.id}><button onClick={() => onList({ q: r.cel_no })}>
+                    <span className="el-o-main"><b>{r.cel_no}</b> {r.customer}</span>
+                    <span className="el-o-sub">{[r.equipment, r.name].filter(Boolean).join(' · ')}</span>
+                    <span className={`el-o-days ${tatOf(r) > 7 ? 'crit' : tatOf(r) > 3 ? 'warn' : 'good'}`}>{tatOf(r)} d</span>
+                  </button></li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {drill && <Breakdown kind={drill} rows={data} team={team && !eng} onKind={setDrill} onClose={() => setDrill(null)}
+        onList={f => { setDrill(null); onList({ ...base, ...f }) }} />}
+
+      <div className={`el-grid ${team && !eng ? 'three' : 'two'}`}>
+        <Ranked title="Project" rows={s.project} onPick={k => onList({ ...base, project: k })} onOpen={k => onList({ ...base, project: k, status: 'Open' })} />
+        <Ranked title="Equipment" rows={s.equipment} onPick={k => onList({ ...base, equipment: k })} onOpen={k => onList({ ...base, equipment: k, status: 'Open' })} />
+        {team && !eng && <Ranked title="Engineer" rows={s.eng} onPick={k => onList({ ...base, eng: k })} onOpen={k => onList({ ...base, eng: k, status: 'Open' })} />}
+      </div>
+    </div>
+  )
+}
+
+const ringOf = (by: Array<{ n: number; cls: string }>, total: number) => {
+  if (!total) return 'var(--ink-100)'
+  let at = 0
+  const col: Record<string, string> = { c1: 'var(--s1)', c2: 'var(--s2)', c3: 'var(--s3)', c0: 'var(--ink-300)' }
+  return `conic-gradient(${by.filter(b => b.n).map(b => { const from = at; at += (b.n / total) * 360; return `${col[b.cls]} ${from}deg ${at}deg` }).join(', ')})`
+}
+
+function Kpi({ icon, tone, label, value, unit, sub, more, onClick }: { icon: ReactNode; tone: string; label: string; value: string; unit?: string; sub?: string; more?: boolean; onClick?: () => void }) {
+  const body = (
     <>
-      <div className="el-tools">
-        {team && (
-          <select value={eng} onChange={e => setEng(e.target.value)} aria-label="Engineer">
-            <option value="">All engineers</option>
-            {engineers.map(n => <option key={n}>{n}</option>)}
-          </select>
-        )}
-        <select value={equip} onChange={e => setEquip(e.target.value)} aria-label="Equipment">
-          <option value="">All equipment</option>
-          {EQUIPMENT.map(n => <option key={n}>{n}</option>)}
-        </select>
-      </div>
-      <div className="el-tiles">
-        <Tile label="Total" value={s.total} onClick={() => onList(base)} />
-        <Tile label="Open" value={s.open} tone="red" onClick={() => onList({ ...base, status: 'Open' })} />
-        <Tile label="Closed" value={s.closed} tone="green" onClick={() => onList({ ...base, status: 'Closed' })} />
-        <Tile label="Avg open TAT" value={s.openTat} unit="days" />
-        <Tile label="Avg closed TAT" value={s.closedTat} unit="days" />
-      </div>
-      <div className="el-cards">
-        <Bars title="Open by age" rows={[
-          ['≤ 3 days', s.aging.le3, () => onList({ ...base, aging: 'le3' })],
-          ['4–7 days', s.aging['4to7'], () => onList({ ...base, aging: '4to7' })],
-          ['> 7 days', s.aging.gt7, () => onList({ ...base, aging: 'gt7' })],
-        ]} tone="red" />
-        <TwoBars title="Project" rows={s.project} onPick={k => onList({ ...base, project: k })} onOpen={k => onList({ ...base, project: k, status: 'Open' })} />
-        <TwoBars title="Equipment" rows={s.equipment} onPick={k => onList({ ...base, equipment: k === '—' ? '' : k })} onOpen={k => onList({ ...base, equipment: k === '—' ? '' : k, status: 'Open' })} />
-        <TwoBars title="Month" rows={s.month} label={monthName} onPick={k => onList({ ...base, month: k })} onOpen={k => onList({ ...base, month: k, status: 'Open' })} />
-        <Bars title="Open by CEL remark" rows={s.remark.map(([k, v]) => [k, v.total, () => onList({ ...base, remark: k })])} tone="amber" />
-        <Bars title="Closed by" rows={s.closedBy.map(([k, v]) => [k, v.total, () => onList({ ...base, closedBy: k })])} tone="green" />
-        {team && !eng && (
-          <TwoBars title="Engineer" rows={s.eng} onPick={k => onList({ ...base, eng: k })} onOpen={k => onList({ ...base, eng: k, status: 'Open' })} />
-        )}
-      </div>
+      <span className={`el-kpi-icon ${tone}`}>{icon}</span>
+      <span className="el-kpi-text">
+        <span className="el-kpi-label">{label}</span>
+        <b className="el-kpi-value">{value}{unit && <small> {unit}</small>}</b>
+        {sub && <span className={`el-kpi-sub ${tone === 'red' ? 'red' : ''}`}>{sub}</span>}
+      </span>
+      {more && <ChevronRight className="el-kpi-more" size={18} />}
     </>
   )
+  return onClick ? <button className={`el-kpi ${tone}`} onClick={onClick}>{body}</button> : <div className={`el-kpi ${tone}`}>{body}</div>
 }
 
-function Tile({ label, value, unit, tone, onClick }: { label: string; value: number; unit?: string; tone?: 'red' | 'green'; onClick?: () => void }) {
-  const body = <><span className="el-tile-label">{label}</span><b className={tone ? `t-${tone}` : ''}>{value.toLocaleString('en-IN')}{unit && <small> {unit}</small>}</b></>
-  return onClick ? <button className="el-tile" onClick={onClick}>{body}</button> : <div className="el-tile">{body}</div>
-}
+/*
+ * FTFR and Time to close, opened from their cards: the same figure by project, equipment, engineer and month
+ * (the user, 9 Dec: "if i click ftfr i need to see project wise, equipment wise ftfr"). FTFR = closed by Expert Link
+ * itself of every complaint logged. The thin mark on each bar is the overall figure.
+ */
+type Drill = 'ftfr' | 'tat'
+type By = 'project' | 'equipment' | 'name' | 'month'
+function Breakdown({ kind, rows, team, onKind, onClose, onList }: { kind: Drill; rows: Row[]; team: boolean; onKind: (k: Drill) => void; onClose: () => void; onList: (f: Partial<Filter>) => void }) {
+  const [by, setBy] = useState<By>('project')
+  const keyOf = (r: Row) => (by === 'month' ? monthKey(r) : (r[by] ?? '') as string)
+  const isEl = (r: Row) => r.status === 'Closed' && r.closed_by === 'Closed by CEL'
+  const closedTat = (xs: Row[]) => { const c = xs.filter(r => r.status === 'Closed'); return c.length ? Math.round(c.reduce((t, r) => t + tatOf(r), 0) / c.length * 10) / 10 : null }
+  const all = kind === 'ftfr' ? pct(rows.filter(isEl).length, rows.length) : closedTat(rows) ?? 0
 
-function Bars({ title, rows, tone }: { title: string; rows: Array<[string, number, () => void]>; tone: 'red' | 'amber' | 'green' }) {
-  const max = Math.max(1, ...rows.map(r => r[1]))
+  const list = useMemo(() => {
+    const m = new Map<string, Row[]>()
+    for (const r of rows) { const k = keyOf(r); m.set(k, [...(m.get(k) ?? []), r]) }
+    const out = [...m.entries()].map(([k, xs]) => {
+      const el = xs.filter(isEl).length, closed = xs.filter(r => r.status === 'Closed').length
+      return kind === 'ftfr'
+        ? { k, v: pct(el, xs.length), sub: `${el} of ${xs.length}`, n: xs.length }
+        : { k, v: closedTat(xs), sub: `${closed} closed`, n: closed }
+    }).filter(x => x.v !== null) as Array<{ k: string; v: number; sub: string; n: number }>
+    return by === 'month' ? out.sort((a, b) => b.k.localeCompare(a.k)) : out.sort((a, b) => b.n - a.n)
+  }, [rows, by, kind])
+  const max = kind === 'ftfr' ? 100 : Math.max(1, ...list.map(x => x.v))
+  const tabs: Array<[By, string]> = [['project', 'Project'], ['equipment', 'Equipment'], ...(team ? [['name', 'Engineer'] as [By, string]] : []), ['month', 'Month']]
+  const filterOf = (k: string): Partial<Filter> => ({ [by === 'name' ? 'eng' : by]: k, ...(kind === 'ftfr' ? { closedBy: 'Closed by CEL' } : { status: 'Closed' }) })
+
   return (
-    <section className="el-card">
-      <h3>{title}</h3>
-      {rows.length === 0 && <p className="el-none">None</p>}
-      {rows.map(([k, n, go]) => (
-        <button key={k} className="el-bar-row" onClick={go} disabled={!n}>
-          <span className="el-bar-name">{k}</span>
-          <span className="el-bar-track"><span className={`el-bar-fill b-${tone}`} style={{ width: `${(n / max) * 100}%` }} /></span>
-          <b>{n}</b>
-        </button>
-      ))}
-    </section>
+    <div className="el-sheet-back" onClick={onClose}>
+      <div className="el-sheet el-drill" role="dialog" aria-modal="true" aria-label={kind === 'ftfr' ? 'FTFR' : 'Resolution TAT'} onClick={e => e.stopPropagation()}>
+        <header className="el-sheet-head">
+          <div className="el-seg" role="group">
+            <button className={kind === 'ftfr' ? 'on' : ''} onClick={() => onKind('ftfr')}>FTFR</button>
+            <button className={kind === 'tat' ? 'on' : ''} onClick={() => onKind('tat')}>Resolution TAT</button>
+          </div>
+          <span className="el-spacer" />
+          <button className="el-icon" onClick={onClose} aria-label="Close"><X size={18} /></button>
+        </header>
+        <div className={`el-drill-hero ${kind}`}>
+          <b>{all}{kind === 'ftfr' ? '%' : <small> days</small>}</b>
+          <span>{kind === 'ftfr' ? `${rows.filter(isEl).length.toLocaleString('en-IN')} of ${rows.length.toLocaleString('en-IN')} solved by Expert Link` : 'average, closed complaints'}</span>
+        </div>
+        <div className="el-tabs-u" role="tablist">
+          {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={by === k} className={by === k ? 'on' : ''} onClick={() => setBy(k)}>{l}</button>)}
+        </div>
+        <ul className="el-drill-list">
+          {list.map(x => (
+            <li key={x.k || '-'}>
+              <button onClick={() => onList(filterOf(x.k))} title={`${by === 'month' ? monthName(x.k) : x.k || 'Not set'}: ${x.v}${kind === 'ftfr' ? '%' : ' days'} (${x.sub})`}>
+                <span className="el-d-name">{by === 'month' ? monthName(x.k) : x.k || 'Not set'}</span>
+                <span className={`el-d-bar ${kind}`}>
+                  <span style={{ width: `${Math.max(1, (x.v / max) * 100)}%` }} />
+                  <i style={{ left: `${(all / max) * 100}%` }} />
+                </span>
+                <b>{x.v}{kind === 'ftfr' ? '%' : ' d'}</b>
+                <em>{x.sub}</em>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="el-legend"><i className="k-mark" /> {kind === 'ftfr' ? `Overall ${all}%` : `Overall ${all} days`}</p>
+      </div>
+    </div>
   )
 }
 
-function TwoBars({ title, rows, label, onPick, onOpen }: { title: string; rows: Array<[string, { total: number; open: number }]>; label?: (k: string) => string; onPick: (k: string) => void; onOpen: (k: string) => void }) {
+/** Biggest first; the top 6, the rest behind "Show all". Total as the bar, open as its red part and a red count. */
+function Ranked({ title, rows, onPick, onOpen }: { title: string; rows: Array<[string, { total: number; open: number }]>; onPick: (k: string) => void; onOpen: (k: string) => void }) {
+  const [all, setAll] = useState(false)
   const max = Math.max(1, ...rows.map(r => r[1].total))
+  const shown = all ? rows : rows.slice(0, 6)
   return (
-    <section className="el-card">
-      <h3>{title} <span className="el-key"><i className="b-blue" /> Total <i className="b-red" /> Open</span></h3>
-      {rows.length === 0 && <p className="el-none">None</p>}
-      {rows.map(([k, v]) => (
-        <div key={k} className="el-bar-row two">
-          <button className="el-bar-name" onClick={() => onPick(k)}>{label ? label(k) : k}</button>
-          <span className="el-bar-track stack">
-            <span className="el-bar-fill b-blue" style={{ width: `${(v.total / max) * 100}%` }} />
-            <span className="el-bar-fill b-red" style={{ width: `${(v.open / max) * 100}%` }} />
-          </span>
-          <button className="el-num" onClick={() => onPick(k)}>{v.total}</button>
-          <button className="el-num red" onClick={() => onOpen(k)} disabled={!v.open}>{v.open}</button>
-        </div>
-      ))}
+    <section className="el-panel">
+      <h3>{title}</h3>
+      <ul className="el-rank">
+        {shown.map(([k, v]) => (
+          <li key={k || '-'}>
+            <button className="el-rank-row" onClick={() => onPick(k)} title={`${k || 'Not set'}: ${v.total}, ${v.open} open`}>
+              <span className="el-rank-name">{k || 'Not set'}</span>
+              <span className="el-rank-bar"><span style={{ width: `${(v.total / max) * 100}%` }}><span style={{ width: `${(v.open / v.total) * 100}%` }} /></span></span>
+              <b>{v.total.toLocaleString('en-IN')}</b>
+            </button>
+            {v.open > 0 ? <button className="el-rank-open" onClick={() => onOpen(k)} title={`${v.open} open`}>{v.open}</button> : <span className="el-rank-open none" />}
+          </li>
+        ))}
+      </ul>
+      {rows.length > 6 && <button className="el-link" onClick={() => setAll(v => !v)}>{all ? 'Show top 6' : `Show all ${rows.length}`}</button>}
     </section>
   )
 }
@@ -790,7 +957,8 @@ function Detail({ r, me, onClose, onChanged }: { r: Row; me: Me; onClose: () => 
   const [ask, setAsk] = useState(false)
   const errRef = useRef<HTMLParagraphElement>(null)
   const canEdit = r.mine && r.status === 'Open'
-  const canDelete = me.team && !r.mine
+  // Only an Expert Link admin deletes (SW Admin → Expert Link; the user, 9 Dec).
+  const canDelete = !!me.delete
   const minDay = dayOf(r.logged_at)
   const set = (k: keyof Form, v: string) => {
     setErr(null)
