@@ -1058,6 +1058,24 @@ body {
   background: transparent; color: var(--ink-700); font: inherit; font-size: 0.75rem; font-weight: 600; cursor: pointer; }
 .profile-photo-btn:hover:not(:disabled) { border-color: var(--red-600); color: var(--red-600); }
 .profile-photo-err { display: block; margin-top: 0.6rem; font-size: 0.78rem; color: var(--red-600); }
+/* A photo already there: view it, upload a new one, delete it (the user, 10 Dec). Boxed rows under the photo. */
+.profile-photo-menu { display: grid; gap: 0.4rem; margin-top: 0.75rem; }
+.profile-photo-item { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 2.75rem; padding: 0 0.85rem;
+  border: 1px solid var(--ink-200); border-radius: 10px; background: transparent; color: var(--ink-900);
+  font: inherit; font-size: 0.875rem; font-weight: 600; text-align: left; cursor: pointer; }
+.profile-photo-item:hover:not(:disabled) { border-color: var(--ink-300); background: var(--ink-50); }
+.profile-photo-item.danger { color: var(--red-600); }
+.profile-photo-item:disabled { opacity: 0.6; cursor: progress; }
+.profile-photo-ask { display: block; font-size: 0.875rem; font-weight: 650; color: var(--ink-950); }
+.profile-photo-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.profile-photo-pair .profile-photo-item { justify-content: center; }
+/* Viewing it: the photo large on a dim screen; a press anywhere, Escape or back closes it. */
+.photo-view { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0.9rem; background: rgba(11, 13, 16, 0.82); cursor: zoom-out; animation: photo-view-in 160ms ease-out; }
+.photo-view img { width: min(16rem, 78vw); aspect-ratio: 1; object-fit: cover; border-radius: 18px; box-shadow: 0 24px 60px -16px rgba(0, 0, 0, 0.6); }
+.photo-view span { color: #fff; font-weight: 650; }
+@keyframes photo-view-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-view { animation: none; } }
 /* On a phone the card sits across the screen under the header, never off its left edge (the user, 11 Nov). */
 @media (max-width: 640px) {
   .profile-card { position: fixed; top: var(--pc-top, 4.5rem); left: 0.75rem; right: 0.75rem; width: auto; transform-origin: top center; }
