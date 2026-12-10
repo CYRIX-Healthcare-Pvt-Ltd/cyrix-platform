@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
-import { session } from '../lib/storage'
+import { ArrowLeft, ChevronLeft, ChevronRight, Play, Volume2, VolumeX, X } from 'lucide-react'
+import { local, session } from '../lib/storage'
+import { startScore, type Score } from './score'
 import { CREDITS, type Person } from './credits'
 import './credits.css'
 
@@ -13,8 +14,13 @@ import './credits.css'
  * Black and white until in the spotlight: the billboard's person is always in colour, row
  * cards turn colour on hover or focus. On a phone the billboard moves on every 6 s by itself;
  * a tap on a card features that person. Nothing moves under reduce motion.
+ *
+ * Quiet music plays underneath (score.ts, made in the browser, nothing to license), from
+ * the first press on the page because browsers allow no sound before one. The speaker
+ * button turns it off and the choice is remembered; it swells a little for Roll credits.
  */
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('')
+const LEVEL = 0.3 // master volume, 0 to 1: kept low: about -35 dB average, -21 dB peak
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function Word({ className }: { className?: string }) {
@@ -63,6 +69,34 @@ export default function Credits() {
     window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' })
   }
 
+  const [sound, setSound] = useState(() => {
+    try { return local.getItem('cyra.credits.sound') !== 'off' } catch { return true }
+  })
+  const score = useRef<Score | null>(null)
+  useEffect(() => {
+    if (!sound) return
+    const s = startScore(LEVEL)
+    if (!s) return
+    score.current = s
+    const kick = () => s.resume()
+    const vis = () => (document.hidden ? s.pause() : s.resume())
+    window.addEventListener('pointerdown', kick)
+    window.addEventListener('keydown', kick)
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      window.removeEventListener('pointerdown', kick)
+      window.removeEventListener('keydown', kick)
+      document.removeEventListener('visibilitychange', vis)
+      s.stop()
+      score.current = null
+    }
+  }, [sound])
+  useEffect(() => { score.current?.setLevel(rolling ? LEVEL * 1.6 : LEVEL) }, [rolling, sound])
+  const toggleSound = () => setSound(on => {
+    try { local.setItem('cyra.credits.sound', on ? 'off' : 'on') } catch { /* this visit only */ }
+    return !on
+  })
+
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setRolling(false) }
     window.addEventListener('keydown', esc)
@@ -82,6 +116,10 @@ export default function Credits() {
       <header className="cr-nav">
         <Word className="cr-nav-word" />
         <span className="cr-nav-tag">Credits</span>
+        <button className="cr-sound" onClick={toggleSound} aria-pressed={sound}
+          aria-label={sound ? 'Turn music off' : 'Turn music on'} title={sound ? 'Music on' : 'Music off'}>
+          {sound ? <Volume2 size={16} /> : <VolumeX size={16} />}
+        </button>
         <a className="cr-back" href="/"><ArrowLeft size={15} /> Back to Cyra</a>
       </header>
 

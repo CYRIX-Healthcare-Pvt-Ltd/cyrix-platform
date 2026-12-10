@@ -26,6 +26,11 @@
 .cr-back { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; color: #e5e7eb; text-decoration: none;
   font-size: 0.8125rem; padding: 0.4rem 0.8rem; border-radius: 999px; background: rgba(255,255,255,0.08); }
 .cr-back:hover { background: rgba(255,255,255,0.16); }
+.cr-sound { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 999px;
+  color: #e5e7eb; background: rgba(255,255,255,0.08); cursor: pointer; }
+.cr-sound:hover { background: rgba(255,255,255,0.16); }
+.cr-sound[aria-pressed="false"] { color: #9ca3af; }
+.cr-sound + .cr-back { margin-left: 0; }
 
 /* Billboard: art to the right, fading left into black under the copy. */
 .cr-hero { position: relative; height: min(86vh, 760px); min-height: 520px; overflow: hidden; }
