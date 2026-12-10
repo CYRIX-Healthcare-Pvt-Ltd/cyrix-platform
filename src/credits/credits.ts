@@ -22,7 +22,7 @@ export const CREDITS: Section[] = [
     people: [
       { name: 'Joy', photo: 'joy.jpg', focus: '64% 14%', role: 'Leadership', line: 'Backed the idea from day one', hue: 32 },
       { name: 'Sujith', photo: 'sujith.jpg', focus: '50% 30%', role: 'Leadership', line: 'Kept it pointed at what the field needs', hue: 160 },
-      { name: 'Saranya', role: 'Empowerment team', line: 'Line to be confirmed', hue: 280 },
+      { name: 'Saranya', role: 'Empowerment team', line: 'Line to be confirmed', hue: 280, photo: 'saranya.jpg', focus: '60% 25%' },
     ],
   },
   {
