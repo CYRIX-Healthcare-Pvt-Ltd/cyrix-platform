@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Play, X } from 'lucide-react'
 import { session } from '../lib/storage'
-import { CREDITS, type Person } from './credits'
+import { CREDITS, type Person } from './creditsData'
 import './credits.css'
 
 /**
