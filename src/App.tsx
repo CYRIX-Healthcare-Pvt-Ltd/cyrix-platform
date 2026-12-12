@@ -503,7 +503,7 @@ function Portal() {
             opens their basic details (ProfileCard). The name is hidden on a
             phone where the mark and the controls already fill the bar. */}
         <GoToButton onOpen={() => setSwitcher(true)} />
-        {speakUpIconVisible() && <SpeakUpButton />}
+        {speakUpIconVisible(me?.ecode) && <SpeakUpButton />}
         {me && <ProfileCard name={me.full_name} avatar={me.avatar} onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
         <ThemeToggle />
         <InstallButton />

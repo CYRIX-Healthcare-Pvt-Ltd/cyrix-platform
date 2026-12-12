@@ -66,3 +66,11 @@
   .su-bar, .su-actions, .su-check, .su-lead, .su-ghost { display: none !important; }
   .su-recovery { border-color: #000; color: #000; }
 }
+
+/* Passphrase box with a show/hide eye inside its right edge. */
+.su-secret, .su-field .su-secret { position: relative; display: block; font-size: inherit; color: inherit; }
+.su-secret input { width: 100%; box-sizing: border-box; padding-right: 2.75rem; }
+.su-eye { position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+  width: 2.1rem; height: 2.1rem; border: 0; border-radius: 8px; background: transparent; color: var(--ink-700); cursor: pointer; }
+.su-eye:hover { background: var(--ink-100, rgba(0,0,0,0.06)); }
+.su-eye:focus-visible { outline: 2px solid var(--ink-700); outline-offset: 1px; }
