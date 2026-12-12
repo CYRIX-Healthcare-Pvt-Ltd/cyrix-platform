@@ -25,7 +25,7 @@ import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
 import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
-import { speakUpEnabled } from './lib/speakup/gate'
+import { speakUpEnabled, speakUpIconVisible } from './lib/speakup/gate'
 import SpeakUpButton from './SpeakUpButton'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
 const OrgChart = lazy(() => import('./OrgChart'))
@@ -499,7 +499,7 @@ function Portal() {
             opens their basic details (ProfileCard). The name is hidden on a
             phone where the mark and the controls already fill the bar. */}
         <GoToButton onOpen={() => setSwitcher(true)} />
-        {speakUpEnabled() && <SpeakUpButton />}
+        {speakUpIconVisible() && <SpeakUpButton />}
         {me && <ProfileCard name={me.full_name} avatar={me.avatar} onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
         <ThemeToggle />
         <InstallButton />
