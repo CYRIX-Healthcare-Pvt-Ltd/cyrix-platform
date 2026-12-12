@@ -528,7 +528,7 @@ function Portal() {
             one of three large obvious cards. It also answers the question
             the page actually raises — why this person sees three tiles and
             the colleague beside them sees one. */}
-        <p className="sub">The modules assigned to you.</p>
+        <p className="sub portal-sub">The modules assigned to you.</p>
         {/* The Digest bar and the Rank 1s bar on one row, ranking first (the user, 10 Nov: "2 rows in bad, but need both", "first ranking then digest"). */}
         {/* Both bars together, once the Rank 1s are known, so neither arrives first and pushes the other (the user, 11 Nov). */}
         {me && adminLogin === false && rankOnes !== null && (

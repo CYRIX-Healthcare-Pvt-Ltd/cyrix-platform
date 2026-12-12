@@ -402,6 +402,8 @@ body {
   letter-spacing: -0.025em; margin: 0;
 }
 .sub { color: var(--ink-500); margin: 0.4rem 0 2.5rem; font-size: 1rem; }
+/* Not on a phone (the user, 12 Dec: "in mobile we dont need this sentence"). */
+@media (max-width: 767px) { .portal-sub { display: none; } .portal-sub + .home-bars { margin-top: 0.9rem; } }
 
 .tiles {
   display: grid; gap: 1rem;
