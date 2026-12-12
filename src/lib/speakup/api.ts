@@ -17,7 +17,10 @@ async function call<T>(body: object, token?: string): Promise<T> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify(body),
-      credentials: 'omit',
+      // same-origin, not omit: Vercel's preview protection rides on a cookie, and without it every call
+      // is refused before it reaches the function. The portal keeps its session in localStorage, not
+      // cookies, so nothing that names the person travels with an anonymous send either way.
+      credentials: 'same-origin',
       cache: 'no-store',
     })
   } catch {
