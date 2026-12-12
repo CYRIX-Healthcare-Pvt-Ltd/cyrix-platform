@@ -11,6 +11,7 @@ import NotifyCard from './NotifyCard'
 import Digest, { DigestTeaser } from './Digest'
 import { RankOneChip, RankOneDust, useRankOne } from './RankOne'
 import Leaders, { useRankOnes } from './Leaders'
+import Birthdays, { BirthdayChip, BirthdaySky, useBirthdays } from './Birthdays'
 import { dropPush } from './lib/push'
 import ForgotPassword from './ForgotPassword'
 import DeviceGate from './DeviceGate'
@@ -352,6 +353,9 @@ function Portal() {
   const rankOne = useRankOne(!!me && adminLogin === false)
   // Asked for the moment the portal opens, not after the name lookup, so the Rank 1s bar is not left behind the Digest bar (the user, 11 Nov).
   const rankOnes = useRankOnes(true)
+  // Today's birthdays (KPI 0339; the user, 12 Dec): a third bar, and my own birthday in red with balloons.
+  const [bdays, setBdays] = useBirthdays(!!me && adminLogin === false)
+  const myBday = !!bdays?.some(b => b.me)
   /** HR, IT and Marketing post to Cyrix Digest, from a tile here rather than a KPI tab (the user, 2 Nov). */
   const [digestDesk, setDigestDesk] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -481,7 +485,7 @@ function Portal() {
   }, [])
 
   return (
-    <div className={rankOne ? 'portal r1' : 'portal'}>
+    <div className={['portal', rankOne && 'r1', myBday && 'bd'].filter(Boolean).join(' ')}>
       <header className="bar">
         <CyraMark />
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
@@ -511,10 +515,14 @@ function Portal() {
       </header>
       {switcher && <Switcher here="Cyra" known={modules ?? undefined} onClose={() => setSwitcher(false)} />}
 
-      <main className={rankOne ? 'portal-main r1' : 'portal-main'}>
+      <main className={['portal-main', rankOne && 'r1', myBday && 'bd'].filter(Boolean).join(' ')}>
         {rankOne && <RankOneDust />}
+        {/* Rank 1 on my birthday: the gold stays and the balloons join it, gold ones among them (the user, 12 Dec: "should mix"). */}
+        {myBday && <BirthdaySky gold={!!rankOne} />}
         {rankOne && me
-          ? <h1><span className="r1-gold r1-hello">Hello, </span><span className="r1-name">{me.full_name.split(/\s+/)[0]}</span> <RankOneChip month={rankOne.month} team={rankOne.team} /></h1>
+          ? <h1><span className="r1-gold r1-hello">Hello, </span><span className="r1-name">{me.full_name.split(/\s+/)[0]}</span> <RankOneChip month={rankOne.month} team={rankOne.team} />{myBday && <BirthdayChip />}</h1>
+          : myBday && me
+          ? <h1><span className="r1-hello bd-hello">Hello, </span><span className="bd-name">{me.full_name.split(/\s+/)[0]}</span> <BirthdayChip /></h1>
           : <h1>{me ? <><span className="r1-hello">Hello, </span>{me.full_name.split(/\s+/)[0]}</> : 'Hello'}</h1>}
         {/* States what the set is rather than instructing somebody to click
             one of three large obvious cards. It also answers the question
@@ -524,8 +532,9 @@ function Portal() {
         {/* The Digest bar and the Rank 1s bar on one row, ranking first (the user, 10 Nov: "2 rows in bad, but need both", "first ranking then digest"). */}
         {/* Both bars together, once the Rank 1s are known, so neither arrives first and pushes the other (the user, 11 Nov). */}
         {me && adminLogin === false && rankOnes !== null && (
-          <div className="home-bars">
+          <div className={bdays?.length ? 'home-bars has-bday' : 'home-bars'}>
             {!!rankOnes?.length && <Leaders ones={rankOnes} me={me} />}
+            {!!bdays?.length && <Birthdays list={bdays} onWished={id => setBdays(l => l?.map(b => (b.id === id ? { ...b, wished: true } : b)) ?? l)} />}
             <DigestTeaser />
           </div>
         )}

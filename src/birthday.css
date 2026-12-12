@@ -1,0 +1,134 @@
+/* Birthdays on the portal home (Birthdays.tsx; KPI 0339). Cyrix red where Rank 1 is gold. */
+.bd-bar {
+  position: relative; display: flex; align-items: center; gap: 0.6rem; flex: 1 1 0; min-width: 0; padding: 0.55rem 0.9rem 0.55rem 0.55rem;
+  border-radius: 999px; cursor: pointer; font: inherit; text-align: left; color: var(--ink-900);
+  border: 2px solid #e24b4a; background: color-mix(in srgb, #e24b4a 8%, var(--white));
+  animation: bd-ring 2.4s ease-in-out infinite; transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease;
+}
+@keyframes bd-ring { 0%, 100% { border-color: #e24b4a; } 50% { border-color: #f7c1c1; } }
+.bd-bar:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -16px rgb(200 16 46 / 0.7); }
+.bd-tag { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; border-radius: 999px;
+  background: linear-gradient(135deg, #e24b4a, #c8102e 60%, #8f1424); color: #fff; font-size: 0.8rem; font-weight: 800; white-space: nowrap; }
+.bd-faces { flex: none; display: inline-flex; }
+.bd-faces .bd-face { border: 2px solid var(--white); }
+.bd-faces .bd-face + .bd-face { margin-left: -8px; }
+.bd-line { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.9rem; font-weight: 600; color: #a3132b; }
+:root[data-theme='dark'] .bd-line { color: #ff9aa8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .bd-line { color: #ff9aa8; } }
+.bd-go { flex: none; color: var(--ink-500); transition: transform 180ms ease; }
+.bd-bar:hover .bd-go { transform: translateX(3px); color: var(--ink-950); }
+/* My own people's birthdays only (the user, 12 Dec), like Digest's count. */
+.bd-count { position: absolute; top: -0.55rem; right: -0.3rem; min-width: 1.4rem; height: 1.4rem; padding: 0 0.35rem; border-radius: 999px;
+  display: grid; place-items: center; background: #fff1f2; color: #c8102e; border: 1.5px solid #e24b4a; font-size: 0.75rem; font-weight: 800;
+  animation: digest-pulse 1.8s ease-in-out infinite; }
+.bd-face { display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; color: #fff; font-weight: 700; flex: none; }
+.bd-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* A phone: the cake pill between the two, which shorten to "Nov-26" and "Digest" (the user, 12 Dec: option A). */
+@media (max-width: 767px) {
+  .bd-bar { flex: none; padding: 0.3rem; }
+  .bd-tag { padding: 0.45rem 0.85rem; }
+  .bd-tag-words, .bd-faces, .bd-line, .bd-go { display: none; }
+  .home-bars.has-bday .lt-rest, .home-bars.has-bday .dt-cyrix { display: none; }
+}
+
+/* My birthday: the greeting in red, a chip after the name, balloons rising. */
+.portal-main h1 .bd-hello, .portal-main h1 .bd-name { color: #c8102e; }
+:root[data-theme='dark'] .portal-main h1 :is(.bd-hello, .bd-name) { color: #ff6b7d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .portal-main h1 :is(.bd-hello, .bd-name) { color: #ff6b7d; } }
+.bd-chip { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.6rem; vertical-align: middle; position: relative; top: -0.15em;
+  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+/* The cake rocks and its candle flickers. */
+.bd-chip-cake { position: relative; display: inline-grid; color: #c8102e; animation: bd-cake 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes bd-cake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-10deg); } 40% { transform: rotate(8deg); } 60% { transform: rotate(0); } }
+.bd-flame { position: absolute; left: 50%; top: -6px; width: 5px; height: 8px; margin-left: -2.5px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 50% 70%, #fff7d6, #ffcf40 45%, #ff6b2c); animation: bd-flicker 0.5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes bd-flicker { from { transform: scale(0.85, 1) rotate(-6deg); opacity: 0.85; } to { transform: scale(1.1, 1.25) rotate(5deg); opacity: 1; } }
+/* Each letter hops in turn, and a shine runs red → pink → gold through the words. */
+.bd-chip-words { display: inline-flex; }
+.bd-chip-words span { display: inline-block; animation: bd-hop 2.6s cubic-bezier(0.3, 1.5, 0.5, 1) infinite, bd-shine 2.6s linear infinite;
+  background: linear-gradient(100deg, #c8102e 0%, #e24b4a 30%, #ff9aa8 45%, #ffcf40 52%, #e24b4a 65%, #c8102e 100%);
+  background-size: 400% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes bd-hop { 0%, 30%, 100% { transform: translateY(0) scale(1); } 10% { transform: translateY(-5px) scale(1.12); } 18% { transform: translateY(0) scale(0.97); } }
+@keyframes bd-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+:root[data-theme='dark'] .bd-chip-cake { color: #ff6b7d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .bd-chip-cake { color: #ff6b7d; } }
+.r1-chip + .bd-chip { margin-left: 0.8rem; }
+@media (max-width: 639px) { .bd-chip { display: flex; width: max-content; margin: 0.5rem 0 0; top: 0; } .r1-chip + .bd-chip { margin-left: 0; margin-top: 0.35rem; } }
+.portal-main.bd { position: relative; }
+.portal-main.bd > :not(.bd-sky):not(.r1-stage):not(.r1-sky) { position: relative; z-index: 1; }
+.portal.bd { overflow-x: clip; }
+.bd-sky { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.bd-balloon { position: absolute; top: 105%; border-radius: 50% 50% 46% 46%; opacity: 0.85; animation: bd-up linear infinite; }
+.bd-balloon::before { content: ''; position: absolute; left: 50%; bottom: -5px; width: 7px; height: 6px; transform: translateX(-50%); background: inherit;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.bd-balloon::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 46px; background: var(--ink-300); margin-top: 4px; }
+.bd-balloon.red { background: radial-gradient(circle at 32% 28%, #ff9aa8, #e24b4a 45%, #a3132b); }
+.bd-balloon.pink { background: radial-gradient(circle at 32% 28%, #ffd3da, #f09595 50%, #d4537e); }
+.bd-balloon.deep { background: radial-gradient(circle at 32% 28%, #f0697a, #c8102e 50%, #6e0717); }
+.bd-balloon.gold { background: radial-gradient(circle at 32% 28%, #fff1b8, #ffcf40 45%, #b9820b); }
+@keyframes bd-up { 0% { top: 105%; transform: translateX(0) rotate(-3deg); } 50% { transform: translateX(var(--sway)) rotate(3deg); } 100% { top: -20%; transform: translateX(0) rotate(-3deg); } }
+@media (max-width: 639px) { .bd-balloon:nth-child(even) { display: none; } }
+
+/* The pop-up: a party in Cyrix red. */
+.bd-head { position: relative; flex: none; overflow: hidden; text-align: center; color: #fff;
+  padding: calc(1.9rem + env(safe-area-inset-top, 0px)) 1.3rem 1.2rem; background: linear-gradient(135deg, #e24b4a, #c8102e 50%, #8f1424); }
+.bd-head h2 { position: relative; margin: 0.35rem 0 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+.bd-head-sub { position: relative; font-size: 0.8rem; color: #ffd3da; font-weight: 600; }
+.bd-close { background: rgb(255 255 255 / 0.18); color: #fff; top: calc(1.4rem + env(safe-area-inset-top, 0px)); }
+.bd-close:hover { background: rgb(255 255 255 / 0.3); }
+.bd-head-cake { position: relative; display: inline-grid; place-items: center; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+  background: rgb(255 255 255 / 0.16); animation: bd-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.15s both; }
+@keyframes bd-pop { from { transform: scale(0); } to { transform: scale(1); } }
+.bd-bunting { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 0.4rem; border-top: 2px solid #ffd3da; }
+.bd-bunting i { display: block; width: 1.05rem; height: 0.95rem; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; animation: bd-sway 2.4s ease-in-out infinite; }
+.bd-bunting i:nth-child(3n + 1) { background: #fff; } .bd-bunting i:nth-child(3n + 2) { background: #ffcf40; } .bd-bunting i:nth-child(3n) { background: #f7c1c1; }
+@keyframes bd-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+.bd-confetti i { position: absolute; top: -12px; width: 6px; height: 10px; border-radius: 2px; animation: bd-fall linear infinite; }
+@keyframes bd-fall { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(190px) rotate(340deg); opacity: 0; } }
+.bd-head-balloon { position: absolute; width: 22px; height: 27px; border-radius: 50% 50% 46% 46%; animation: bd-bob 3s ease-in-out infinite; }
+.bd-head-balloon::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 22px; background: #ffd3da; }
+.bd-head-balloon.b1 { left: 1.1rem; top: 2.6rem; background: #ffcf40; }
+.bd-head-balloon.b2 { left: 2.8rem; top: 3.6rem; width: 17px; height: 21px; background: #fff; animation-delay: -1s; }
+.bd-head-balloon.b3 { right: 4rem; top: 3.9rem; width: 17px; height: 21px; background: #f7c1c1; animation-delay: -2s; }
+@keyframes bd-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.bd-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.3rem 1.1rem calc(1rem + env(safe-area-inset-bottom, 0px)); }
+.bd-list h3 { display: flex; align-items: center; gap: 0.35rem; margin: 0.9rem 0 0.2rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em;
+  text-transform: uppercase; color: #c8102e; }
+:root[data-theme='dark'] .bd-list h3 { color: #ff6b7d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .bd-list h3 { color: #ff6b7d; } }
+.bd-mine { margin: 0.6rem 0 0.4rem; padding: 0.1rem 0.8rem 0.3rem; border-radius: 14px; background: color-mix(in srgb, #e24b4a 9%, var(--white));
+  border: 1px solid color-mix(in srgb, #e24b4a 35%, transparent); }
+.bd-mine h3 { margin-top: 0.7rem; }
+.bd-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.1rem; border-bottom: 1px solid var(--ink-100); }
+.bd-mine .bd-row:last-child, section:last-child > .bd-row:last-child { border-bottom: 0; }
+.bd-ring { display: inline-grid; border-radius: 50%; padding: 2px; box-shadow: 0 0 0 2px #f09595; }
+.bd-text { flex: 1; min-width: 0; display: grid; gap: 0.1rem; }
+.bd-text b { font-size: 0.95rem; color: var(--ink-950); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-text > span { font-size: 0.78rem; color: var(--ink-500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-err { font-style: normal; font-size: 0.75rem; color: #c8102e; }
+.bd-wish { position: relative; flex: none; display: inline-flex; align-items: center; gap: 0.3rem; height: 2.1rem; padding: 0 0.9rem; border-radius: 10px;
+  border: 0; background: #c8102e; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: transform 120ms ease; }
+.bd-wish:active { transform: scale(0.95); }
+.bd-wish.done { background: transparent; color: #c8102e; box-shadow: inset 0 0 0 1.5px #e24b4a; cursor: default; }
+:root[data-theme='dark'] .bd-wish.done { color: #ff6b7d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .bd-wish.done { color: #ff6b7d; } }
+.bd-burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.bd-burst i { position: absolute; width: 6px; height: 6px; border-radius: 1px; animation: bd-burst 0.75s ease-out forwards; }
+@keyframes bd-burst { from { transform: rotate(var(--a)) translateY(0); opacity: 1; } to { transform: rotate(var(--a)) translateY(-38px) rotate(160deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bd-bar, .bd-count, .bd-chip-cake, .bd-flame, .bd-chip-words span, .bd-wall-one, .bd-bunting i, .bd-confetti i, .bd-head-balloon, .bd-head-cake, .bd-burst i { animation: none; }
+  .bd-sky, .bd-confetti { display: none; }
+}
+
+/* The wishes as a wall of faces: the latest ten pop in one after another; +N opens the full list. */
+.bd-wall { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.6rem 0.3rem; padding: 0.5rem 0 0.7rem; }
+.bd-wall-one { display: grid; justify-items: center; gap: 0.25rem; font-size: 0.72rem; color: var(--ink-700); min-width: 0;
+  animation: bd-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+.bd-wall-one > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-wall-one .bd-face { box-shadow: 0 0 0 2px var(--white), 0 0 0 3.5px #f09595; }
+.bd-wall-more { justify-self: center; align-self: start; width: 42px; height: 42px; border-radius: 50%; border: 1.5px dashed #e24b4a; background: transparent;
+  color: #c8102e; font: inherit; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
+:root[data-theme='dark'] .bd-wall-more { color: #ff6b7d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .bd-wall-more { color: #ff6b7d; } }

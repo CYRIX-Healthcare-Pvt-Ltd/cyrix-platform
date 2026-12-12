@@ -182,7 +182,7 @@ export default function Leaders({ ones, me }: { ones: One[]; me?: { id: string; 
   return (
     <>
       <button type="button" className="leaders-bar" onClick={() => setOpen(true)} aria-label={`${month} Rank 1s`}>
-        <span className="leaders-tag"><Trophy size={15} /> <span className="leaders-tag-words">{month} Rank 1s</span></span>
+        <span className="leaders-tag"><Trophy size={15} /> <span className="leaders-tag-words">{month}<span className="lt-rest"> Rank 1s</span></span></span>
         <span key={o.ecode} className="leaders-line"><Crown size={14} /> {o.full_name} <span className="leaders-team">· {first(o.manager_name)}&rsquo;s team</span></span>
         <ChevronRight size={16} className="leaders-go" />
       </button>
