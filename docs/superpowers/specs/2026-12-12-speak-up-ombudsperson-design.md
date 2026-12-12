@@ -83,7 +83,7 @@ employee code. Reason: SW_ADMIN is a shared login, a grant writes `employee_modu
 
 ### Sending
 
-All sends go through one Vercel function, `api/speak-up.js`, holding the service key. Not a direct browser→Supabase
+All sends go through one Vercel function, `api/speak-up.js`. It holds no service key (the portal deliberately holds none for the shared DB); it calls narrow definer RPCs with the anon key plus a relay secret (`SPEAKUP_RELAY_KEY`, also in Supabase Vault) that the RPCs check, so they can't be called from anywhere else. Not a direct browser→Supabase
 call, because Supabase's API logs record the client IP; through the function Supabase only sees Vercel's IP.
 
 - **Anonymous**: the browser sends no `Authorization` header. Body = sealed message + reporter public key +
@@ -120,15 +120,15 @@ Reporter can send a follow-up the same way.
 
 ### Data model (schema `ombuds`)
 
-- `ombuds.config` — single row: `ombuds_uid uuid`, `public_key bytea`, `wrapped_key_pass bytea`, `salt_pass`,
+- `ombuds.config` — single row: `ombuds_uid uuid`, `notify_to text` (the mailbox; a test address during preview), `public_key bytea`, `wrapped_key_pass bytea`, `salt_pass`,
   `wrapped_key_recovery bytea`, `salt_recovery`, `updated_at`.
 - `ombuds.cases` — `id uuid`, `case_no text unique` (short, unguessable, e.g. `SU-7K4Q-92XM`), `kind`
   (`named`|`anonymous`), `reporter_public_key bytea`, `pin_hash text`, `status` (`new`|`open`|`waiting`|`closed`),
   `received_on date` (day only; a timestamp could be lined up against other activity), `closed_on date`.
 - `ombuds.messages` — `id`, `case_id`, `author` (`reporter`|`ombuds`), `sealed bytea`, `sealed_for_ombuds bytea`
   (ombuds copy of its own replies), `sent_on date`, `seq int` for ordering.
-- RLS on, **no policies for anon or authenticated** on cases/messages: only the service key (the function) and
-  `security definer` functions that check `auth.uid() = ombuds.config.ombuds_uid` can touch them. The ombudsperson
+- RLS on, **no policies for anon or authenticated** on cases/messages, and the `ombuds` schema is not exposed to
+  the API: only relay-checked RPCs and `security definer` functions that check `auth.uid() = ombuds.config.ombuds_uid` can touch them. The ombudsperson
   reads via those definer functions; config's public key is readable by anyone (needed to seal).
 - No triggers that write to `audit_log` or notifications from this schema.
 
