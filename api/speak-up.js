@@ -58,7 +58,7 @@ function notifyOmbudsperson() {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return reply(res, 405, { error: 'bad_request' })
-  if (!URL_BASE() || !ANON() || !RELAY()) return reply(res, 503, { error: 'unavailable' })
+  if (!URL_BASE() || !ANON() || !RELAY()) return reply(res, 503, { error: 'not_ready' })
   let body = req.body
   if (typeof body === 'string') {
     try { body = JSON.parse(body) } catch { body = null }
