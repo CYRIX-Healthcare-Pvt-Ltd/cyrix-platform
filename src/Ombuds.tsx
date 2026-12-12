@@ -7,7 +7,8 @@
  * out or 15 idle minutes forget it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { KeyRound, Loader2, LogOut, Mail, Printer, Send, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff, KeyRound, Loader2, LogOut, Mail, Printer, Send, ShieldCheck } from 'lucide-react'
+import type { InputHTMLAttributes } from 'react'
 import { ombudsSupabase as db } from './lib/speakup/ombudsClient'
 import { createOmbudsKeys, open, seal, unlockOmbudsKey } from './lib/speakup/crypto'
 import { MAX_CHARS } from './SpeakUp'
@@ -75,6 +76,20 @@ export default function Ombuds() {
       </header>
       <main className={key ? 'su-main wide' : 'su-main'}>{body}</main>
     </div>
+  )
+}
+
+/** A passphrase box with an eye to show or hide what was typed. */
+function SecretInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false)
+  return (
+    <span className="su-secret">
+      <input {...props} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="off" />
+      <button type="button" className="su-eye" aria-label={shown ? 'Hide passphrase' : 'Show passphrase'}
+        aria-pressed={shown} onClick={e => { e.preventDefault(); setShown(v => !v) }}>
+        {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
+    </span>
   )
 }
 
@@ -147,8 +162,8 @@ function Setup({ onDone }: { onDone: (key: Uint8Array, publicKey: string) => voi
           Choose a passphrase of at least 12 characters. It unlocks every case, and it is never sent anywhere.
           Nobody, including IT, can reset it.
         </p>
-        <label className="su-field"><span>Passphrase</span><input type="password" value={p1} onChange={e => setP1(e.target.value)} autoComplete="new-password" /></label>
-        <label className="su-field"><span>Type it again</span><input type="password" value={p2} onChange={e => setP2(e.target.value)} autoComplete="new-password" /></label>
+        <label className="su-field"><span>Passphrase</span><SecretInput value={p1} onChange={e => setP1(e.target.value)} autoComplete="new-password" /></label>
+        <label className="su-field"><span>Type it again</span><SecretInput value={p2} onChange={e => setP2(e.target.value)} autoComplete="new-password" /></label>
         {p2 && p1 !== p2 && <p className="su-hint">The two don't match yet.</p>}
         <div className="su-actions">
           <button className="su-btn" disabled={!ok || busy} onClick={async () => {
@@ -211,8 +226,11 @@ function Unlock({ me, onKey }: { me: Me; onKey: (k: Uint8Array) => void }) {
     <>
       <h1>Unlock</h1>
       <label className="su-field"><span>{mode === 'passphrase' ? 'Passphrase' : 'Recovery code'}</span>
-        <input type={mode === 'passphrase' ? 'password' : 'text'} value={value} autoComplete="off"
-          onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && value) void go() }} />
+        {mode === 'passphrase'
+          ? <SecretInput value={value} autoComplete="off"
+              onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && value) void go() }} />
+          : <input type="text" value={value} autoComplete="off"
+              onChange={e => setValue(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && value) void go() }} />}
       </label>
       {err && <p className="su-err" role="alert">{err}</p>}
       <div className="su-actions">
