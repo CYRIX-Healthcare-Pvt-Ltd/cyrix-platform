@@ -86,7 +86,7 @@ function SignIn() {
   const [err, setErr] = useState<string | null>(null)
   const ask = async () => {
     setBusy(true); setErr(null)
-    const { error } = await db.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false } })
+    const { error } = await db.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/ombuds` } })
     setBusy(false)
     // Same answer whether or not the address has an account: the page must not confirm which mailbox is the inbox.
     if (error && error.status !== 400 && error.status !== 422) { setErr('Could not send a code just now. Try again in a minute.'); return }
@@ -108,13 +108,13 @@ function SignIn() {
           </label>
           <div className="su-actions">
             <button className="su-btn" disabled={busy || !email.includes('@')} onClick={() => void ask()}>
-              {busy ? <Loader2 className="spin" size={16} /> : <Mail size={16} />} Send me a code
+              {busy ? <Loader2 className="spin" size={16} /> : <Mail size={16} />} Email me a sign-in link
             </button>
           </div>
         </>
       ) : (
         <>
-          <p className="su-lead">If this address has an inbox, a 6-digit code is on its way to it.</p>
+          <p className="su-lead">If this address has an inbox, a sign-in email is on its way. Open its link on this device, or type the code if the email shows one.</p>
           <label className="su-field"><span>Code</span>
             <input inputMode="numeric" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" />
           </label>
