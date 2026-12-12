@@ -5,12 +5,12 @@ import { validate, stampText } from '../api/_speakup.js'
 import handler from '../api/speak-up.js'
 
 const HASH = 'a'.repeat(64)
-const good = { action: 'create', caseNo: 'SU-7K4Q-92XM', kind: 'anonymous', reporterPk: 'QUJD', accessHash: HASH, sealed: 'QUJD' }
+const good = { action: 'create', caseNo: 'SU-7K4Q-92XM', kind: 'anonymous', reporterPk: 'QUJD', accessHash: HASH, sealed: 'QUJD', sealedCopy: 'QUJD' }
 
 test('validate accepts a good create and keeps only its fields', () => {
   const r = validate({ ...good, extra: 'x' })
   assert.equal(r.ok, true)
-  assert.deepEqual(Object.keys(r.value).sort(), ['accessHash', 'action', 'caseNo', 'kind', 'reporterPk', 'sealed'])
+  assert.deepEqual(Object.keys(r.value).sort(), ['accessHash', 'action', 'caseNo', 'kind', 'reporterPk', 'sealed', 'sealedCopy'])
 })
 
 test('validate rejects bad case numbers, oversize sealed, unknown action and kind', () => {

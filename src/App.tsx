@@ -25,11 +25,16 @@ import { supabase, ecodeToEmail, type Module } from './lib/supabase'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
 import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
+import { speakUpEnabled } from './lib/speakup/gate'
+import SpeakUpButton from './SpeakUpButton'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
 const OrgChart = lazy(() => import('./OrgChart'))
 const ExpertLink = lazy(() => import('./ExpertLink'))
 // The Credits easter egg (the user, 5 Dec): its own chunk, fetched only on /credits.
 const Credits = lazy(() => import('./credits/Credits'))
+// Speak Up (KPI 0343): preview-only until the core group approves (lib/speakup/gate).
+const SpeakUp = lazy(() => import('./SpeakUp'))
+const Ombuds = lazy(() => import('./Ombuds'))
 
 /**
  * app.cyrix.in — sign in once, then pick a module.
@@ -146,9 +151,12 @@ export default function App() {
 
   // The opening splash in index.html stays up until the first real screen can draw: the
   // sign-in page, the device code, or the portal itself (never the spinner below).
-  const booting = !ready || (!!session && !device) || (toCyra && device?.state === 'ok')
+  // /ombuds: the ombudsperson's inbox. Its own sign-in and session, never an employee's, never the device check.
+  const ombudsPage = speakUpEnabled() && /^\/ombuds(\/|$)/.test(window.location.pathname)
+  const booting = !ombudsPage && (!ready || (!!session && !device) || (toCyra && device?.state === 'ok'))
   useEffect(() => { if (!booting) window.cyraSplash?.done() }, [booting])
 
+  if (ombudsPage) return <Suspense fallback={<Splash />}><Ombuds /></Suspense>
   if (!ready) return <Splash />
   if (!session) return <SignIn />
   if (!device) return <Splash />
@@ -164,6 +172,8 @@ export default function App() {
   if (/^\/expert(\/|$)/.test(window.location.pathname)) return <Suspense fallback={<Splash />}><ExpertLink /></Suspense>
   // /credits: the people behind Cyra, for anyone signed in; held Cyra mark or the address.
   if (window.location.pathname.replace(/\/+$/, '') === '/credits') return <Suspense fallback={<Splash />}><Credits /></Suspense>
+  // /speak-up: a concern to the ombudsperson, named or anonymous, sealed in the browser.
+  if (speakUpEnabled() && window.location.pathname.replace(/\/+$/, '') === '/speak-up') return <Suspense fallback={<Splash />}><SpeakUp /></Suspense>
   return <Portal />
 }
 
@@ -489,6 +499,7 @@ function Portal() {
             opens their basic details (ProfileCard). The name is hidden on a
             phone where the mark and the controls already fill the bar. */}
         <GoToButton onOpen={() => setSwitcher(true)} />
+        {speakUpEnabled() && <SpeakUpButton />}
         {me && <ProfileCard name={me.full_name} avatar={me.avatar} onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
         <ThemeToggle />
         <InstallButton />

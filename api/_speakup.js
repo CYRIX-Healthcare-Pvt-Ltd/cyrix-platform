@@ -22,17 +22,18 @@ export function validate(body) {
   if (action === 'create') {
     if (!caseOk || !hashOk) return { ok: false }
     if (body.kind !== 'named' && body.kind !== 'anonymous') return { ok: false }
-    if (!b64(body.reporterPk, 64) || !b64(body.sealed, MAX_SEALED)) return { ok: false }
-    const { caseNo, kind, reporterPk, accessHash, sealed } = body
-    return { ok: true, value: { action, caseNo, kind, reporterPk, accessHash, sealed } }
+    if (!b64(body.reporterPk, 64) || !b64(body.sealed, MAX_SEALED) || !b64(body.sealedCopy, MAX_SEALED)) return { ok: false }
+    const { caseNo, kind, reporterPk, accessHash, sealed, sealedCopy } = body
+    return { ok: true, value: { action, caseNo, kind, reporterPk, accessHash, sealed, sealedCopy } }
   }
   if (action === 'read') {
     if (!caseOk || !hashOk) return { ok: false }
     return { ok: true, value: { action, caseNo: body.caseNo, accessHash: body.accessHash } }
   }
   if (action === 'add') {
-    if (!caseOk || !hashOk || !b64(body.sealed, MAX_SEALED)) return { ok: false }
-    return { ok: true, value: { action, caseNo: body.caseNo, accessHash: body.accessHash, sealed: body.sealed } }
+    if (!caseOk || !hashOk || !b64(body.sealed, MAX_SEALED) || !b64(body.sealedCopy, MAX_SEALED)) return { ok: false }
+    const { caseNo, accessHash, sealed, sealedCopy } = body
+    return { ok: true, value: { action, caseNo, accessHash, sealed, sealedCopy } }
   }
   return { ok: false }
 }

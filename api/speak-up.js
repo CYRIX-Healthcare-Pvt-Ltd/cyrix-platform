@@ -1,5 +1,5 @@
 /**
- * /api/speak-up — the only road between the Speak Up page and the database (KPI 0338).
+ * /api/speak-up — the only road between the Speak Up page and the database (KPI 0343).
  *
  * Why a function at all: a browser that called the database directly would leave its internet address in
  * Supabase's request logs. Through here, the database sees only Vercel.
@@ -87,7 +87,7 @@ export default async function handler(req, res) {
       }
       const out = await rpc('speakup_create_case', {
         p_relay, p_case_no: v.caseNo, p_kind: v.kind, p_reporter_pk: v.reporterPk,
-        p_access_hash: v.accessHash, p_sealed: v.sealed, p_stamp: stamp,
+        p_access_hash: v.accessHash, p_sealed: v.sealed, p_sealed_copy: v.sealedCopy, p_stamp: stamp,
       })
       if (out === 'taken') return reply(res, 409, { error: 'taken' })
       if (out === 'not_ready') return reply(res, 409, { error: 'not_ready' })
@@ -102,7 +102,7 @@ export default async function handler(req, res) {
     }
     if (v.action === 'add') {
       const ok = await rpc('speakup_add_message', {
-        p_relay, p_case_no: v.caseNo, p_access_hash: v.accessHash, p_sealed: v.sealed,
+        p_relay, p_case_no: v.caseNo, p_access_hash: v.accessHash, p_sealed: v.sealed, p_sealed_copy: v.sealedCopy,
       })
       if (!ok) return reply(res, 404, { error: 'not_found' })
       return reply(res, 200, { ok: true })

@@ -36,6 +36,8 @@ function describe(reason: unknown): { message: string; stack: string | null } {
 export function reportError(reason: unknown, where?: string): void {
   try {
     if (!db || seen.size >= MAX_PER_LOAD) return
+    // Speak Up and the ombudsperson inbox report nothing: an error report carries the route and the session.
+    if (/^\/(speak-up|ombuds)(\/|$)/.test(location.pathname)) return
     const { message, stack } = describe(reason)
     const text = (where ? `${where}: ` : '') + (message ?? '')
     if (!text.trim() || NOISE.test(text) || (stack && NOISE.test(stack))) return
