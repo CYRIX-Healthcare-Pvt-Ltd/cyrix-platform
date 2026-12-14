@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import {
   Heart, MessageCircle, Megaphone, Newspaper, Send, Trash2, Video, X, MapPin, Clock, ChevronRight, BarChart3, Check,
   TriangleAlert, Pin, Briefcase, CalendarClock, ClipboardList, Pencil, PlayCircle, Play, FileText, Trophy, EyeOff, Timer,
-  AlarmClock, Pause, RotateCcw,
+  AlarmClock, Pause, RotateCcw, FileUp, Loader2,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { supabase } from './lib/supabase'
@@ -38,9 +38,9 @@ export interface Post {
   pdf_url?: string | null; pdf_name?: string | null
 }
 /** Every kind of post (0170; the user: "announcement, alerts, notice, vacancy"). */
-type Kind = 'news' | 'announcement' | 'alert' | 'notice' | 'vacancy' | 'meeting' | 'poll' | 'form' | 'video' | 'quiz'
+type Kind = 'news' | 'announcement' | 'alert' | 'notice' | 'vacancy' | 'meeting' | 'poll' | 'form' | 'video' | 'quiz' | 'upload'
 const KIND_WORD: Record<Kind, string> = {
-  news: 'News', announcement: 'Announcement', alert: 'Alert', notice: 'Notice', vacancy: 'Vacancy', meeting: 'Meeting', poll: 'Poll', form: 'Form', video: 'Video', quiz: 'Quiz',
+  news: 'News', announcement: 'Announcement', alert: 'Alert', notice: 'Notice', vacancy: 'Vacancy', meeting: 'Meeting', poll: 'Poll', form: 'Form', video: 'Video', quiz: 'Quiz', upload: 'Upload',
 }
 /** One of the named colours, or any colour as #rrggbb (0168). */
 type Hue = string
@@ -131,7 +131,7 @@ const where = (p: Post) => {
   return l.includes('meet.google') ? 'Google Meet' : l.includes('teams.') ? 'Microsoft Teams' : l.includes('zoom.') ? 'Zoom' : null
 }
 const KindIcon = ({ p, size = 18 }: { p: Post; size?: number }) => {
-  const I = { news: Newspaper, announcement: Megaphone, alert: TriangleAlert, notice: Pin, vacancy: Briefcase, meeting: Video, poll: BarChart3, form: ClipboardList, video: PlayCircle, quiz: Trophy }[p.kind] ?? Newspaper
+  const I = { news: Newspaper, announcement: Megaphone, alert: TriangleAlert, notice: Pin, vacancy: Briefcase, meeting: Video, poll: BarChart3, form: ClipboardList, video: PlayCircle, quiz: Trophy, upload: FileUp }[p.kind] ?? Newspaper
   return <I size={size} />
 }
 /** How to apply: an email address becomes an email; anything else is a link. */
@@ -310,6 +310,8 @@ export default function Digest() {
       ? <FormCard key={p.id} p={p} onOpen={setOpen} />
       : p.kind === 'quiz'
       ? <QuizCard key={p.id} p={p} onOpen={setOpen} />
+      : p.kind === 'upload'
+      ? <UploadCard key={p.id} p={p} onOpen={setOpen} />
       : <NewsCard key={p.id} p={p} onLike={like} onOpen={setOpen} />)),
   ]
 
@@ -344,7 +346,7 @@ export default function Digest() {
                     ? `Meeting · ${new Date(p.meet_at!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
                     : `${KIND_WORD[p.kind]} · ${desk(p)} · ${ago(p.created_at)}`}</span>
                 </span>
-                {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && <span className="digest-row-n"><Heart size={13} /> {p.likes}</span>}
+                {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && p.kind !== 'upload' && <span className="digest-row-n"><Heart size={13} /> {p.likes}</span>}
               </button>
             ))}
           </div>
@@ -584,6 +586,85 @@ function FormCard({ p, onOpen }: { p: Post; onOpen: (p: Post) => void }) {
           ? <p className="digest-form-sent"><Check size={15} /> Submitted{!closed && closes && again ? ` · you can change it until ${closesOn(closes)}` : ''}</p>
           : closed ? <p className="digest-poll-meta">This form has closed.</p>
           : <button type="button" className="digest-vote digest-form-go" onClick={() => onOpen(p)}><Pencil size={15} /> Fill in</button>}
+        <div className="digest-news-foot">
+          <button type="button" className="digest-like" onClick={() => onOpen(p)}><MessageCircle size={16} /> {p.comments}</button>
+          <span className="digest-ago">{ago(p.created_at)}</span>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+/**
+ * An Upload (KPI 0345; the user, 14 Dec: insurance forms, "each employee uploads their own"): a PDF or a photo,
+ * 10 MB, sent from the card in one press and replaced until it closes. Only the post's desk sees the files.
+ */
+type MyUpload = { path: string | null; file_name: string | null; uploaded_at: string | null; closes_at: string | null }
+const UPLOAD_TYPES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
+function UploadBox({ p }: { p: Post }) {
+  const [mine, setMine] = useState<MyUpload | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const pick = useRef<HTMLInputElement>(null)
+  const preview = p.id === PREVIEW_ID
+  const load = useCallback(async () => {
+    if (preview) { setMine({ path: null, file_name: null, uploaded_at: null, closes_at: new Date(Date.now() + 7 * 864e5).toISOString() }); return }
+    const { data } = await supabase.rpc('digest_upload_mine', { p_id: p.id })
+    setMine(((data ?? []) as MyUpload[])[0] ?? null)
+  }, [p.id, preview])
+  useEffect(() => { void load() }, [load])
+  const closes = mine?.closes_at ?? null
+  const closed = !!closes && new Date(closes).getTime() < Date.now()
+
+  const send = async (file: File) => {
+    setErr(null)
+    const ext = UPLOAD_TYPES[file.type]
+    if (!ext) { setErr('Choose a PDF or a photo (JPG or PNG).'); return }
+    if (file.size > 10 * 1024 * 1024) { setErr('The file must be under 10 MB.'); return }
+    setBusy(true)
+    try {
+      const { data: auth } = await supabase.auth.getUser()
+      const { data: me } = await supabase.from('employees').select('id').eq('auth_user_id', auth.user?.id ?? '').limit(1).maybeSingle()
+      if (!me) throw new Error('Sign in again, then upload.')
+      const path = `${p.id}/${(me as { id: string }).id}/${crypto.randomUUID()}.${ext}`
+      const up = await supabase.storage.from('digest-files').upload(path, file, { contentType: file.type })
+      if (up.error) throw new Error(up.error.message)
+      const { data: old, error } = await supabase.rpc('digest_upload_save', { p_id: p.id, p_path: path, p_name: file.name, p_size: file.size })
+      if (error) { void supabase.storage.from('digest-files').remove([path]); throw new Error(error.message) }
+      if (old) void supabase.storage.from('digest-files').remove([old as string])
+      await load()
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+
+  return (
+    <div className="digest-upload">
+      <input ref={pick} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void send(f) }} />
+      {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {mine.file_name}</p>}
+      {closed
+        ? <p className="digest-poll-meta">This upload has closed.</p>
+        : <button type="button" className={mine?.path ? 'digest-upload-again' : 'digest-vote digest-form-go'} disabled={busy || !mine} onClick={() => { if (!preview) pick.current?.click() }}>
+            {busy ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} {busy ? 'Uploading' : mine?.path ? 'Replace' : 'Upload my file'}
+          </button>}
+      {err && <p className="digest-upload-err" role="alert">{err}</p>}
+    </div>
+  )
+}
+
+function UploadCard({ p, onOpen }: { p: Post; onOpen: (p: Post) => void }) {
+  return (
+    <article className="digest-pollcard" style={tint(p.color)}>
+      <div className="digest-pollcard-head" style={{ background: grad(p.color) }}>
+        <div className="digest-meeting-top">
+          <span className="digest-badge"><FileUp size={13} /> Upload</span>
+          {p.is_test && <span className="digest-test-chip">Test · only you can see this</span>}
+          <span className="digest-by">{desk(p)}</span>
+        </div>
+        <button type="button" className="digest-pollcard-q" onClick={() => onOpen(p)}>{p.title}</button>
+      </div>
+      <div className="digest-pollcard-body">
+        <UploadBox p={p} />
         <div className="digest-news-foot">
           <button type="button" className="digest-like" onClick={() => onOpen(p)}><MessageCircle size={16} /> {p.comments}</button>
           <span className="digest-ago">{ago(p.created_at)}</span>
@@ -1276,7 +1357,8 @@ function PostSheet({ p, onClose, onLike, onJoin }: { p: Post; onClose: () => voi
         {p.kind === 'poll' && <PollBody p={p} />}
         {p.kind === 'form' && <FormBody p={p} />}
         {p.kind === 'quiz' && <QuizBody p={p} />}
-        {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && (
+        {p.kind === 'upload' && <UploadBox p={p} />}
+        {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && p.kind !== 'upload' && (
           <button type="button" className={p.liked ? 'digest-bigheart on' : 'digest-bigheart'} onClick={() => onLike(p)} aria-pressed={p.liked}>
             <Heart size={18} fill={p.liked ? 'currentColor' : 'none'} /> {p.likes} {p.likes === 1 ? 'like' : 'likes'}
           </button>
@@ -1434,6 +1516,7 @@ export function DigestPreview() {
               : post.kind === 'poll' ? <PollCard p={post} onOpen={() => setView('open')} />
               : post.kind === 'form' ? <FormCard p={post} onOpen={() => setView('open')} />
               : post.kind === 'quiz' ? <QuizCard p={post} onOpen={() => setView('open')} />
+              : post.kind === 'upload' ? <UploadCard p={post} onOpen={() => setView('open')} />
               : <NewsCard p={post} onLike={noop} onOpen={() => setView('open')} />}
           </div>
         </section>

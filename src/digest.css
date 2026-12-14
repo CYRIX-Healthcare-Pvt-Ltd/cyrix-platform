@@ -495,3 +495,10 @@ a.digest-sheet-btn { text-decoration: none; }
 .digest-write.is-reply { margin: 0.2rem 0 0.6rem 2.4rem; }
 .digest-avatar-img { object-fit: cover; padding: 0; }
 .digest-quiz-score { scroll-margin-top: 1rem; }
+
+/* An Upload (KPI 0345). */
+.digest-upload { display: grid; gap: 8px; }
+.digest-upload-again { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--hue); color: var(--hue); background: transparent; font-weight: 600; font-size: 13px; }
+.digest-upload-err { margin: 0; font-size: 12px; color: #dc2626; }
+.digest-upload .spin { animation: digest-upload-spin 1s linear infinite; }
+@keyframes digest-upload-spin { to { transform: rotate(360deg); } }
