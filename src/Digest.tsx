@@ -650,24 +650,29 @@ function UploadBox({ p }: { p: Post }) {
       <input ref={pick} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f) }} />
       {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {mine.file_name}</p>}
-      {chosen && !closed ? (
-        <div className="digest-upload-look">
-          {chosen.file.type.startsWith('image/')
-            ? <img src={chosen.url} alt="" className="digest-upload-img" />
-            : <a href={chosen.url} target="_blank" rel="noreferrer" className="digest-upload-pdf"><FileText size={18} /> {chosen.file.name} · View</a>}
-          <div className="digest-upload-two">
-            <button type="button" className="digest-upload-again" disabled={busy} onClick={() => pick.current?.click()}>Change</button>
-            <button type="button" className="digest-vote digest-form-go" disabled={busy} onClick={() => void send(chosen.file)}>
-              {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />} {busy ? 'Sending' : 'Send'}
-            </button>
-          </div>
-        </div>
-      ) : closed
+      {closed
         ? <p className="digest-poll-meta">This upload has closed.</p>
         : <button type="button" className={mine?.path ? 'digest-upload-again' : 'digest-vote digest-form-go'} disabled={busy || !mine} onClick={() => { if (!preview) pick.current?.click() }}>
             {busy ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} {busy ? 'Uploading' : mine?.path ? 'Replace' : 'Upload my file'}
           </button>}
-      {err && <p className="digest-upload-err" role="alert">{err}</p>}
+      {err && !chosen && <p className="digest-upload-err" role="alert">{err}</p>}
+      {chosen && createPortal(
+        <div className="digest-quiz-ask-shade" style={tint(p.color)} onClick={e => { if (e.target === e.currentTarget && !busy) setChosen(null) }}>
+          <div className="digest-quiz-ask digest-upload-ask" role="alertdialog" aria-modal="true" aria-label="Send this file?">
+            <strong>Send this file?</strong>
+            <span className="digest-quiz-ask-sub">{p.title}</span>
+            {chosen.file.type.startsWith('image/')
+              ? <img src={chosen.url} alt="" className="digest-upload-img" />
+              : <a href={chosen.url} target="_blank" rel="noreferrer" className="digest-upload-pdf"><FileText size={18} /> <span>{chosen.file.name}<br /><small>{(chosen.file.size / 1048576).toFixed(1)} MB · View</small></span></a>}
+            {err && <p className="digest-upload-err" role="alert">{err}</p>}
+            <div className="digest-quiz-ask-go">
+              <button type="button" className="digest-quiz-ask-no" disabled={busy} onClick={() => pick.current?.click()}>Change</button>
+              <button type="button" className="digest-vote" disabled={busy} onClick={() => void send(chosen.file)}>
+                {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />} {busy ? 'Sending' : 'Send'}
+              </button>
+            </div>
+          </div>
+        </div>, document.body)}
     </div>
   )
 }
