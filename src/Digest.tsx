@@ -617,11 +617,18 @@ function UploadBox({ p }: { p: Post }) {
   const closes = mine?.closes_at ?? null
   const closed = !!closes && new Date(closes).getTime() < Date.now()
 
+  // Chosen, then seen, then sent (the user, 14 Dec: "better show preview and send").
+  const [chosen, setChosen] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => () => { if (chosen) URL.revokeObjectURL(chosen.url) }, [chosen])
+  const choose = (file: File) => {
+    setErr(null)
+    if (!UPLOAD_TYPES[file.type]) { setErr('Choose a PDF or a photo (JPG or PNG).'); return }
+    if (file.size > 10 * 1024 * 1024) { setErr('The file must be under 10 MB.'); return }
+    setChosen({ file, url: URL.createObjectURL(file) })
+  }
   const send = async (file: File) => {
     setErr(null)
     const ext = UPLOAD_TYPES[file.type]
-    if (!ext) { setErr('Choose a PDF or a photo (JPG or PNG).'); return }
-    if (file.size > 10 * 1024 * 1024) { setErr('The file must be under 10 MB.'); return }
     setBusy(true)
     try {
       const { data: auth } = await supabase.auth.getUser()
@@ -633,6 +640,7 @@ function UploadBox({ p }: { p: Post }) {
       const { data: old, error } = await supabase.rpc('digest_upload_save', { p_id: p.id, p_path: path, p_name: file.name, p_size: file.size })
       if (error) { void supabase.storage.from('digest-files').remove([path]); throw new Error(error.message) }
       if (old) void supabase.storage.from('digest-files').remove([old as string])
+      setChosen(null)
       await load()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -640,9 +648,21 @@ function UploadBox({ p }: { p: Post }) {
   return (
     <div className="digest-upload">
       <input ref={pick} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden
-        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void send(f) }} />
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f) }} />
       {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {mine.file_name}</p>}
-      {closed
+      {chosen && !closed ? (
+        <div className="digest-upload-look">
+          {chosen.file.type.startsWith('image/')
+            ? <img src={chosen.url} alt="" className="digest-upload-img" />
+            : <a href={chosen.url} target="_blank" rel="noreferrer" className="digest-upload-pdf"><FileText size={18} /> {chosen.file.name} · View</a>}
+          <div className="digest-upload-two">
+            <button type="button" className="digest-upload-again" disabled={busy} onClick={() => pick.current?.click()}>Change</button>
+            <button type="button" className="digest-vote digest-form-go" disabled={busy} onClick={() => void send(chosen.file)}>
+              {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />} {busy ? 'Sending' : 'Send'}
+            </button>
+          </div>
+        </div>
+      ) : closed
         ? <p className="digest-poll-meta">This upload has closed.</p>
         : <button type="button" className={mine?.path ? 'digest-upload-again' : 'digest-vote digest-form-go'} disabled={busy || !mine} onClick={() => { if (!preview) pick.current?.click() }}>
             {busy ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} {busy ? 'Uploading' : mine?.path ? 'Replace' : 'Upload my file'}
