@@ -29,6 +29,8 @@ export default function Meet() {
   const [cam, setCam] = useState(false)
   const [back, setBack] = useState(true)
   const [now, setNow] = useState(Date.now())
+  const [net, setNet] = useState('')
+  const remoteS = useRef<MediaStream | null>(null)
   const ch = useRef<RealtimeChannel | null>(null)
   const pc = useRef<RTCPeerConnection | null>(null)
   const local = useRef<MediaStream | null>(null)
@@ -41,6 +43,13 @@ export default function Meet() {
   const remoteA = useRef<HTMLAudioElement>(null)
   stageRef.current = stage
 
+  useEffect(() => {
+    if (localV.current && local.current && localV.current.srcObject !== local.current) localV.current.srcObject = local.current
+    if (remoteS.current) {
+      if (remoteV.current && remoteV.current.srcObject !== remoteS.current) remoteV.current.srcObject = remoteS.current
+      if (remoteA.current && remoteA.current.srcObject !== remoteS.current) { remoteA.current.srcObject = remoteS.current; void remoteA.current.play().catch(() => {}) }
+    }
+  })
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
 
   // Who am I: the e-code from the sign-in address, the name from employees.
@@ -62,6 +71,8 @@ export default function Meet() {
     pc.current?.close(); pc.current = null
     local.current?.getTracks().forEach(t => t.stop()); local.current = null
     pendingIce.current = []
+    remoteS.current = null
+    setNet('')
     setMic(true); setCam(false); setBack(true)
   }
 
@@ -78,10 +89,16 @@ export default function Meet() {
     p.onicecandidate = e => { if (e.candidate) send({ to: peer, type: 'ice', data: e.candidate.toJSON() }) }
     p.ontrack = e => {
       const [s] = e.streams
+      remoteS.current = s
       if (remoteV.current) remoteV.current.srcObject = s
-      if (remoteA.current) remoteA.current.srcObject = s
+      if (remoteA.current) { remoteA.current.srcObject = s; void remoteA.current.play().catch(() => {}) }
     }
-    p.onconnectionstatechange = () => { if (p.connectionState === 'failed') hang('The call could not connect on this network.') }
+    setNet('Connecting…')
+    p.onconnectionstatechange = () => {
+      const c = p.connectionState
+      setNet(c === 'connected' ? '' : c === 'connecting' || c === 'new' ? 'Connecting…' : c === 'disconnected' ? 'Reconnecting…' : '')
+      if (c === 'failed') hang('Could not connect. This network blocks direct calls; try both on Wi-Fi.')
+    }
     local.current?.getTracks().forEach(t => p.addTrack(t, local.current!))
     pc.current = p
     return p
@@ -203,11 +220,11 @@ export default function Meet() {
 
       {inCall || stage.kind === 'ringing' ? (
         <section className="meet-call">
-          <video ref={remoteV} autoPlay playsInline className="meet-remote" />
+          <video ref={remoteV} autoPlay playsInline muted className="meet-remote" />
           <audio ref={remoteA} autoPlay />
           <div className="meet-over">
             <p className="meet-name">{stage.peer.name} <span>{stage.peer.ecode}</span></p>
-            <p className="meet-state">{stage.kind === 'live' ? mmss(now - stage.since) : stage.kind === 'calling' ? 'Ringing…' : 'is calling you'}</p>
+            <p className="meet-state">{stage.kind === 'live' ? (net || mmss(now - stage.since)) : stage.kind === 'calling' ? 'Ringing…' : 'is calling you'}</p>
           </div>
           <video ref={localV} autoPlay playsInline muted className={`meet-local${cam ? '' : ' off'}`} />
           <div className="meet-bar">
