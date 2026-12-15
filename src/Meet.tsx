@@ -16,6 +16,16 @@ type Peer = { ecode: string; name: string; busy: boolean; inMeet?: boolean }
 type Msg = { to: string; from: string; name: string; type: 'ring' | 'accept' | 'decline' | 'busy' | 'offer' | 'answer' | 'ice' | 'end'; data?: unknown }
 type Stage = { kind: 'idle' } | { kind: 'calling'; peer: Peer } | { kind: 'ringing'; peer: Peer } | { kind: 'live'; peer: Peer; since: number } | { kind: 'note'; text: string }
 
+/** Why the phone gave no microphone, in plain words. */
+const micWhy = (e: unknown) => {
+  const n = (e as { name?: string })?.name ?? ''
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Microphone is blocked for this site. Tap the lock by the address (or ⋮ → Site settings) → Microphone and Camera → Allow, then reload.'
+  if (n === 'NotReadableError' || n === 'AbortError') return 'The microphone is in use by another app (a call, WhatsApp, recorder). Close it and try again.'
+  if (n === 'NotFoundError') return 'No microphone found on this device.'
+  if (!window.isSecureContext || !navigator.mediaDevices) return 'This browser cannot make calls here. Open app.cyrix.in in Chrome or Safari.'
+  return `Could not start the microphone (${n || 'unknown'}).`
+}
+
 const ICE0: RTCConfiguration = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }
 
 export default function Meet() {
@@ -83,7 +93,10 @@ export default function Meet() {
   }
 
   const media = async () => {
-    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: 'environment', width: { ideal: 640 } } })
+    const audio = { echoCancellation: true, noiseSuppression: true }
+    let s: MediaStream
+    // Camera busy or refused: the call still goes on, voice only.
+    try { s = await navigator.mediaDevices.getUserMedia({ audio, video: { facingMode: 'environment', width: { ideal: 640 } } }) } catch { s = await navigator.mediaDevices.getUserMedia({ audio }) }
     s.getVideoTracks().forEach(t => { t.enabled = false })
     local.current = s
     if (localV.current) localV.current.srcObject = s
@@ -180,7 +193,7 @@ export default function Meet() {
   }, [stage.kind, me])
 
   const call = async (peer: Peer) => {
-    try { await media() } catch { setStage({ kind: 'note', text: 'Allow the microphone and camera to call.' }); return }
+    try { await media() } catch (e) { setStage({ kind: 'note', text: micWhy(e) }); return }
     setStage({ kind: 'calling', peer })
     send({ to: peer.ecode, type: 'ring' })
     // Not on Meet: a notification too, for a locked phone or another app (push meet_ring).
@@ -189,7 +202,7 @@ export default function Meet() {
   const answer = async () => {
     const st = stageRef.current
     if (st.kind !== 'ringing') return
-    try { await media() } catch { send({ to: st.peer.ecode, type: 'decline' }); setStage({ kind: 'note', text: 'Allow the microphone and camera to answer.' }); return }
+    try { await media() } catch (e) { send({ to: st.peer.ecode, type: 'decline' }); setStage({ kind: 'note', text: micWhy(e) }); return }
     makePc(st.peer.ecode)
     setStage({ kind: 'live', peer: st.peer, since: Date.now() })
     send({ to: st.peer.ecode, type: 'accept' })
