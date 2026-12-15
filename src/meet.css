@@ -32,3 +32,4 @@
 .meet-callbtn:active { transform: scale(.96); }
 .meet-grey, .meet-red, .meet-green { cursor: pointer; transition: filter .15s; }
 .meet-grey:hover, .meet-red:hover, .meet-green:hover { filter: brightness(1.15); }
+.meet-local.mirror { transform: scaleX(-1); }

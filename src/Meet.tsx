@@ -245,7 +245,7 @@ export default function Meet() {
             <p className="meet-name">{stage.peer.name} <span>{stage.peer.ecode}</span></p>
             <p className="meet-state">{stage.kind === 'live' ? (net || mmss(now - stage.since)) : stage.kind === 'calling' ? 'Ringing…' : 'is calling you'}</p>
           </div>
-          <video ref={localV} autoPlay playsInline muted className={`meet-local${cam ? '' : ' off'}`} />
+          <video ref={localV} autoPlay playsInline muted className={`meet-local${cam ? '' : ' off'}${back ? '' : ' mirror'}`} />
           <div className="meet-bar">
             {stage.kind === 'ringing' ? (
               <>
