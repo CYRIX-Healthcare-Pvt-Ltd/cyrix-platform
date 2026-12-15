@@ -33,3 +33,12 @@
 .meet-grey, .meet-red, .meet-green { cursor: pointer; transition: filter .15s; }
 .meet-grey:hover, .meet-red:hover, .meet-green:hover { filter: brightness(1.15); }
 .meet-local.mirror { transform: scaleX(-1); }
+.meet-cb { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.meet-cb-o { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: transform .12s, filter .15s; }
+.meet-cb:hover .meet-cb-o { filter: brightness(1.15); } .meet-cb:active .meet-cb-o { transform: scale(.92); }
+.meet-cb-l { font-size: 12px; opacity: .85; }
+.meet-white { background: #fff; color: #111; } .meet-grey { background: rgba(255,255,255,.2); color: #fff; backdrop-filter: blur(8px); }
+.meet-bar { gap: 22px !important; bottom: 24px !important; }
+.meet-remote.mirror { transform: scaleX(-1); } .meet-remote.hide { opacity: 0; }
+.meet-avatar { position: absolute; top: 42%; left: 50%; transform: translate(-50%,-50%); width: 112px; height: 112px; border-radius: 50%; background: #3C3489; color: #fff; font-size: 40px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.meet-local { bottom: 120px !important; }

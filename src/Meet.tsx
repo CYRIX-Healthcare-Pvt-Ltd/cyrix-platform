@@ -5,15 +5,15 @@
   Starts as a voice call; the camera button turns video on (back camera first, to show a machine). No relay (TURN)
   server yet, so a network that blocks direct calls will not connect — fine for a demo.
 */
-import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video, VideoOff } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import './meet.css'
 
 import { MEET_TEST } from './meetTest'
 type Peer = { ecode: string; name: string; busy: boolean; inMeet?: boolean }
-type Msg = { to: string; from: string; name: string; type: 'ring' | 'accept' | 'decline' | 'busy' | 'offer' | 'answer' | 'ice' | 'end'; data?: unknown }
+type Msg = { to: string; from: string; name: string; type: 'ring' | 'accept' | 'decline' | 'busy' | 'offer' | 'answer' | 'ice' | 'end' | 'cam'; data?: unknown }
 type Stage = { kind: 'idle' } | { kind: 'calling'; peer: Peer } | { kind: 'ringing'; peer: Peer } | { kind: 'live'; peer: Peer; since: number } | { kind: 'note'; text: string }
 
 /** Why the phone gave no microphone, in plain words. */
@@ -40,6 +40,7 @@ export default function Meet() {
   const [back, setBack] = useState(true)
   const [now, setNow] = useState(Date.now())
   const [net, setNet] = useState('')
+  const [peerCam, setPeerCam] = useState({ on: false, front: false })
   const remoteS = useRef<MediaStream | null>(null)
   const ice = useRef<RTCConfiguration>(ICE0)
   const ch = useRef<RealtimeChannel | null>(null)
@@ -89,6 +90,7 @@ export default function Meet() {
     pendingIce.current = []
     remoteS.current = null
     setNet('')
+    setPeerCam({ on: false, front: false })
     setMic(true); setCam(false); setBack(true)
   }
 
@@ -164,6 +166,7 @@ export default function Meet() {
         } else if (m.type === 'answer') {
           await pc.current?.setRemoteDescription(m.data as RTCSessionDescriptionInit)
           for (const i of pendingIce.current.splice(0)) await pc.current?.addIceCandidate(i)
+        } else if (m.type === 'cam') { setPeerCam(m.data as { on: boolean; front: boolean })
         } else if (m.type === 'ice') {
           const i = m.data as RTCIceCandidateInit
           if (pc.current?.remoteDescription) await pc.current.addIceCandidate(i); else pendingIce.current.push(i)
@@ -210,7 +213,9 @@ export default function Meet() {
 
   answerRef.current = answer
   const toggleMic = () => { local.current?.getAudioTracks().forEach(t => { t.enabled = !mic }); setMic(!mic) }
-  const toggleCam = () => { local.current?.getVideoTracks().forEach(t => { t.enabled = !cam }); setCam(!cam) }
+  // The other side mirrors a front camera the way the sender sees it (the user, 15 Dec: "in opposite person my face is opposite").
+  const tellCam = (on: boolean, front: boolean) => { const st = stageRef.current; if (st.kind === 'live') send({ to: st.peer.ecode, type: 'cam', data: { on, front } }) }
+  const toggleCam = () => { local.current?.getVideoTracks().forEach(t => { t.enabled = !cam }); setCam(!cam); tellCam(!cam, !back) }
   const flip = async () => {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: back ? 'user' : 'environment', width: { ideal: 640 } } })
@@ -221,11 +226,11 @@ export default function Meet() {
       local.current?.addTrack(nt)
       if (localV.current) localV.current.srcObject = local.current
       setBack(!back)
+      tellCam(cam, back)
     } catch { /* keep the camera that works */ }
   }
 
   const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
-  const btn = 'flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95'
   const inCall = stage.kind === 'live' || stage.kind === 'calling'
 
   if (denied) return <div className="meet-wrap"><p className="meet-muted">Cyrix Meet is in testing.</p><a className="meet-link" href="/">Back to the portal</a></div>
@@ -239,7 +244,8 @@ export default function Meet() {
 
       {inCall || stage.kind === 'ringing' ? (
         <section className="meet-call">
-          <video ref={remoteV} autoPlay playsInline muted className="meet-remote" />
+          <video ref={remoteV} autoPlay playsInline muted className={`meet-remote${peerCam.front ? ' mirror' : ''}${peerCam.on ? '' : ' hide'}`} />
+          {!peerCam.on && <span className="meet-avatar" aria-hidden="true">{stage.peer.name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?'}</span>}
           <audio ref={remoteA} autoPlay />
           <div className="meet-over">
             <p className="meet-name">{stage.peer.name} <span>{stage.peer.ecode}</span></p>
@@ -249,15 +255,15 @@ export default function Meet() {
           <div className="meet-bar">
             {stage.kind === 'ringing' ? (
               <>
-                <button type="button" className={`${btn} meet-red`} onClick={() => hang('Call declined')} aria-label="Decline"><PhoneOff /></button>
-                <button type="button" className={`${btn} meet-green`} onClick={() => void answer()} aria-label="Answer"><Phone /></button>
+                <CallBtn tone="red" label="Decline" onClick={() => hang('Call declined')}><PhoneOff size={28} /></CallBtn>
+                <CallBtn tone="green" label="Answer" onClick={() => void answer()}><Phone size={28} /></CallBtn>
               </>
             ) : (
               <>
-                <button type="button" className={`${btn} meet-grey`} onClick={toggleMic} aria-label={mic ? 'Mute' : 'Unmute'}>{mic ? <Mic /> : <MicOff />}</button>
-                <button type="button" className={`${btn} meet-grey`} onClick={toggleCam} aria-label={cam ? 'Camera off' : 'Camera on'}>{cam ? <Camera /> : <CameraOff />}</button>
-                {cam && <button type="button" className={`${btn} meet-grey`} onClick={() => void flip()} aria-label="Switch camera"><SwitchCamera /></button>}
-                <button type="button" className={`${btn} meet-red`} onClick={() => hang()} aria-label="End call"><PhoneOff /></button>
+                <CallBtn tone={mic ? 'grey' : 'white'} label={mic ? 'Mute' : 'Unmute'} onClick={toggleMic}>{mic ? <Mic size={26} /> : <MicOff size={26} />}</CallBtn>
+                <CallBtn tone={cam ? 'white' : 'grey'} label={cam ? 'Video off' : 'Video'} onClick={toggleCam}>{cam ? <Video size={26} /> : <VideoOff size={26} />}</CallBtn>
+                {cam && <CallBtn tone="grey" label="Flip" onClick={() => void flip()}><SwitchCamera size={26} /></CallBtn>}
+                <CallBtn tone="red" label="End" onClick={() => hang()}><PhoneOff size={28} /></CallBtn>
               </>
             )}
           </div>
@@ -316,5 +322,15 @@ export function MeetPresence({ ecode, name }: { ecode: string; name: string }) {
       <button type="button" className="flex h-12 w-12 items-center justify-center rounded-full meet-red" onClick={decline} aria-label="Decline"><PhoneOff size={20} /></button>
       <a className="flex h-12 w-12 items-center justify-center rounded-full meet-green" href={`/meet?answer=${encodeURIComponent(ring.ecode)}&name=${encodeURIComponent(ring.name)}`} aria-label="Answer"><Phone size={20} /></a>
     </div>
+  )
+}
+
+/** A round call button with its word under it, like a phone's own call screen. */
+function CallBtn({ tone, label, onClick, children }: { tone: 'grey' | 'white' | 'red' | 'green'; label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="meet-cb" onClick={onClick} aria-label={label}>
+      <span className={`meet-cb-o meet-${tone}`}>{children}</span>
+      <span className="meet-cb-l">{label}</span>
+    </button>
   )
 }
