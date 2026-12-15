@@ -1,0 +1,284 @@
+/*
+  Cyrix Meet — demo for the test logins (the user, 15 Dec: "make a demo for test logins, make test module as Cyrix
+  meet"). One-to-one voice and video calls in the browser (WebRTC): Supabase Realtime only introduces the two phones
+  and rings; voice and video then go straight phone to phone, so there is no meeting server and no per-minute bill.
+  Starts as a voice call; the camera button turns video on (back camera first, to show a machine). No relay (TURN)
+  server yet, so a network that blocks direct calls will not connect — fine for a demo.
+*/
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, SwitchCamera, Video } from 'lucide-react'
+import { supabase } from './lib/supabase'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import './meet.css'
+
+import { MEET_TEST } from './meetTest'
+type Peer = { ecode: string; name: string; busy: boolean; inMeet?: boolean }
+type Msg = { to: string; from: string; name: string; type: 'ring' | 'accept' | 'decline' | 'busy' | 'offer' | 'answer' | 'ice' | 'end'; data?: unknown }
+type Stage = { kind: 'idle' } | { kind: 'calling'; peer: Peer } | { kind: 'ringing'; peer: Peer } | { kind: 'live'; peer: Peer; since: number } | { kind: 'note'; text: string }
+
+const ICE: RTCConfiguration = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }
+
+export default function Meet() {
+  const [me, setMe] = useState<{ ecode: string; name: string } | null>(null)
+  const [denied, setDenied] = useState(false)
+  const [peers, setPeers] = useState<Peer[]>([])
+  const [team, setTeam] = useState<{ ecode: string; name: string }[]>([])
+  const [q, setQ] = useState('')
+  const [stage, setStage] = useState<Stage>({ kind: 'idle' })
+  const [mic, setMic] = useState(true)
+  const [cam, setCam] = useState(false)
+  const [back, setBack] = useState(true)
+  const [now, setNow] = useState(Date.now())
+  const ch = useRef<RealtimeChannel | null>(null)
+  const pc = useRef<RTCPeerConnection | null>(null)
+  const local = useRef<MediaStream | null>(null)
+  const pendingIce = useRef<RTCIceCandidateInit[]>([])
+  const stageRef = useRef<Stage>(stage)
+  const answered = useRef(false)
+  const answerRef = useRef<() => Promise<void>>(async () => {})
+  const localV = useRef<HTMLVideoElement>(null)
+  const remoteV = useRef<HTMLVideoElement>(null)
+  const remoteA = useRef<HTMLAudioElement>(null)
+  stageRef.current = stage
+
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+
+  // Who am I: the e-code from the sign-in address, the name from employees.
+  useEffect(() => {
+    void (async () => {
+      const { data } = await supabase.auth.getUser()
+      const ecode = (data.user?.email ?? '').split('@')[0].toUpperCase()
+      if (!MEET_TEST.includes(ecode)) { setDenied(true); return }
+      const e = await supabase.from('employees').select('full_name').eq('ecode', ecode).maybeSingle()
+      setMe({ ecode, name: (e.data?.full_name as string | undefined)?.trim() || ecode })
+      const all = await supabase.from('employees').select('ecode, full_name').in('ecode', MEET_TEST)
+      setTeam(MEET_TEST.filter(c => c !== ecode).map(c => ({ ecode: c, name: ((all.data ?? []).find(r => r.ecode === c)?.full_name as string | undefined)?.trim() || c })))
+    })()
+  }, [])
+
+  const send = (m: Omit<Msg, 'from' | 'name'>) => { if (me) void ch.current?.send({ type: 'broadcast', event: 'm', payload: { ...m, from: me.ecode, name: me.name } }) }
+
+  const stopAll = () => {
+    pc.current?.close(); pc.current = null
+    local.current?.getTracks().forEach(t => t.stop()); local.current = null
+    pendingIce.current = []
+    setMic(true); setCam(false); setBack(true)
+  }
+
+  const media = async () => {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { facingMode: 'environment', width: { ideal: 640 } } })
+    s.getVideoTracks().forEach(t => { t.enabled = false })
+    local.current = s
+    if (localV.current) localV.current.srcObject = s
+    return s
+  }
+
+  const makePc = (peer: string) => {
+    const p = new RTCPeerConnection(ICE)
+    p.onicecandidate = e => { if (e.candidate) send({ to: peer, type: 'ice', data: e.candidate.toJSON() }) }
+    p.ontrack = e => {
+      const [s] = e.streams
+      if (remoteV.current) remoteV.current.srcObject = s
+      if (remoteA.current) remoteA.current.srcObject = s
+    }
+    p.onconnectionstatechange = () => { if (p.connectionState === 'failed') hang('The call could not connect on this network.') }
+    local.current?.getTracks().forEach(t => p.addTrack(t, local.current!))
+    pc.current = p
+    return p
+  }
+
+  const hang = (text = 'Call ended', tell = true) => {
+    const st = stageRef.current
+    if (tell && (st.kind === 'live' || st.kind === 'calling' || st.kind === 'ringing')) send({ to: st.peer.ecode, type: st.kind === 'ringing' ? 'decline' : 'end' })
+    stopAll()
+    setStage({ kind: 'note', text })
+  }
+
+  // The lobby: who is on this page now, and the call messages addressed to me.
+  useEffect(() => {
+    if (!me) return
+    const c = supabase.channel('cyrix-meet-demo', { config: { presence: { key: me.ecode }, broadcast: { self: false } } })
+    c.on('presence', { event: 'sync' }, () => {
+      const st = c.presenceState<{ name: string; busy: boolean; where?: string }>()
+      setPeers(Object.entries(st).filter(([k]) => k !== me.ecode).map(([k, v]) => ({ ecode: k, name: v[0]?.name ?? k, busy: v.some(x => x.busy), inMeet: v.some(x => x.where === 'meet') })))
+    })
+    c.on('broadcast', { event: 'm' }, async ({ payload }) => {
+      const m = payload as Msg
+      if (m.to !== me.ecode) return
+      const st = stageRef.current
+      const peer = { ecode: m.from, name: m.name, busy: false }
+      try {
+        if (m.type === 'ring') {
+          if (st.kind === 'live' || st.kind === 'calling' || st.kind === 'ringing') { send({ to: m.from, type: 'busy' }); return }
+          setStage({ kind: 'ringing', peer })
+        } else if (m.type === 'decline') { stopAll(); setStage({ kind: 'note', text: `${m.name} declined the call` })
+        } else if (m.type === 'busy') { stopAll(); setStage({ kind: 'note', text: `${m.name} is busy on another call` })
+        } else if (m.type === 'end') { stopAll(); setStage({ kind: 'note', text: `${m.name} ended the call` })
+        } else if (m.type === 'accept' && st.kind === 'calling') {
+          const p = makePc(m.from)
+          await p.setLocalDescription(await p.createOffer())
+          send({ to: m.from, type: 'offer', data: p.localDescription })
+          setStage({ kind: 'live', peer: st.peer, since: Date.now() })
+        } else if (m.type === 'offer') {
+          const p = pc.current ?? makePc(m.from)
+          await p.setRemoteDescription(m.data as RTCSessionDescriptionInit)
+          for (const i of pendingIce.current.splice(0)) await p.addIceCandidate(i)
+          await p.setLocalDescription(await p.createAnswer())
+          send({ to: m.from, type: 'answer', data: p.localDescription })
+        } else if (m.type === 'answer') {
+          await pc.current?.setRemoteDescription(m.data as RTCSessionDescriptionInit)
+          for (const i of pendingIce.current.splice(0)) await pc.current?.addIceCandidate(i)
+        } else if (m.type === 'ice') {
+          const i = m.data as RTCIceCandidateInit
+          if (pc.current?.remoteDescription) await pc.current.addIceCandidate(i); else pendingIce.current.push(i)
+        }
+      } catch { hang('The call could not connect.') }
+    })
+    c.subscribe(s => {
+      if (s !== 'SUBSCRIBED') return
+      void c.track({ name: me.name, busy: false, where: 'meet' })
+      // Answered from the portal pop-up: pick the call up here at once.
+      const u = new URL(window.location.href); const from = u.searchParams.get('answer')
+      if (from && !answered.current) {
+        answered.current = true
+        window.history.replaceState(null, '', '/meet')
+        setStage({ kind: 'ringing', peer: { ecode: from, name: u.searchParams.get('name') || from, busy: false } })
+        setTimeout(() => void answerRef.current(), 0)
+      }
+    })
+    ch.current = c
+    return () => { void c.unsubscribe(); ch.current = null; stopAll() }
+  }, [me]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Busy shows to the others while I am in a call.
+  useEffect(() => {
+    if (!me || !ch.current) return
+    void ch.current.track({ name: me.name, where: 'meet', busy: stage.kind === 'live' || stage.kind === 'calling' || stage.kind === 'ringing' })
+  }, [stage.kind, me])
+
+  const call = async (peer: Peer) => {
+    try { await media() } catch { setStage({ kind: 'note', text: 'Allow the microphone and camera to call.' }); return }
+    setStage({ kind: 'calling', peer })
+    send({ to: peer.ecode, type: 'ring' })
+    // Not on Meet: a notification too, for a locked phone or another app (push meet_ring).
+    if (!peer.inMeet) void supabase.functions.invoke('push', { body: { action: 'meet_ring', to: peer.ecode } }).catch(() => {})
+  }
+  const answer = async () => {
+    const st = stageRef.current
+    if (st.kind !== 'ringing') return
+    try { await media() } catch { send({ to: st.peer.ecode, type: 'decline' }); setStage({ kind: 'note', text: 'Allow the microphone and camera to answer.' }); return }
+    makePc(st.peer.ecode)
+    setStage({ kind: 'live', peer: st.peer, since: Date.now() })
+    send({ to: st.peer.ecode, type: 'accept' })
+  }
+
+  answerRef.current = answer
+  const toggleMic = () => { local.current?.getAudioTracks().forEach(t => { t.enabled = !mic }); setMic(!mic) }
+  const toggleCam = () => { local.current?.getVideoTracks().forEach(t => { t.enabled = !cam }); setCam(!cam) }
+  const flip = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: back ? 'user' : 'environment', width: { ideal: 640 } } })
+      const nt = s.getVideoTracks()[0]; nt.enabled = cam
+      const old = local.current?.getVideoTracks()[0]
+      await pc.current?.getSenders().find(x => x.track?.kind === 'video')?.replaceTrack(nt)
+      if (old) { local.current?.removeTrack(old); old.stop() }
+      local.current?.addTrack(nt)
+      if (localV.current) localV.current.srcObject = local.current
+      setBack(!back)
+    } catch { /* keep the camera that works */ }
+  }
+
+  const mmss = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+  const btn = 'flex h-14 w-14 items-center justify-center rounded-full transition active:scale-95'
+  const inCall = stage.kind === 'live' || stage.kind === 'calling'
+
+  if (denied) return <div className="meet-wrap"><p className="meet-muted">Cyrix Meet is in testing.</p><a className="meet-link" href="/">Back to the portal</a></div>
+  return (
+    <div className="meet-wrap">
+      <header className="meet-head">
+        <a href="/" aria-label="Back to the portal" className="meet-icon"><ArrowLeft size={20} /></a>
+        <h1>Cyrix Meet</h1>
+        <span className="meet-pill">Test</span>
+      </header>
+
+      {inCall || stage.kind === 'ringing' ? (
+        <section className="meet-call">
+          <video ref={remoteV} autoPlay playsInline className="meet-remote" />
+          <audio ref={remoteA} autoPlay />
+          <div className="meet-over">
+            <p className="meet-name">{stage.peer.name} <span>{stage.peer.ecode}</span></p>
+            <p className="meet-state">{stage.kind === 'live' ? mmss(now - stage.since) : stage.kind === 'calling' ? 'Ringing…' : 'is calling you'}</p>
+          </div>
+          <video ref={localV} autoPlay playsInline muted className={`meet-local${cam ? '' : ' off'}`} />
+          <div className="meet-bar">
+            {stage.kind === 'ringing' ? (
+              <>
+                <button type="button" className={`${btn} meet-red`} onClick={() => hang('Call declined')} aria-label="Decline"><PhoneOff /></button>
+                <button type="button" className={`${btn} meet-green`} onClick={() => void answer()} aria-label="Answer"><Phone /></button>
+              </>
+            ) : (
+              <>
+                <button type="button" className={`${btn} meet-grey`} onClick={toggleMic} aria-label={mic ? 'Mute' : 'Unmute'}>{mic ? <Mic /> : <MicOff />}</button>
+                <button type="button" className={`${btn} meet-grey`} onClick={toggleCam} aria-label={cam ? 'Camera off' : 'Camera on'}>{cam ? <Camera /> : <CameraOff />}</button>
+                {cam && <button type="button" className={`${btn} meet-grey`} onClick={() => void flip()} aria-label="Switch camera"><SwitchCamera /></button>}
+                <button type="button" className={`${btn} meet-red`} onClick={() => hang()} aria-label="End call"><PhoneOff /></button>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section>
+          {stage.kind === 'note' && <p className="meet-note" role="status">{stage.text}</p>}
+          <input className="meet-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or E-code" />
+          <p className="meet-sub">People · {team.length}</p>
+          <ul className="meet-list">
+            {team
+              .map(t => ({ ...t, on: peers.find(p => p.ecode === t.ecode) }))
+              .filter(t => !q.trim() || `${t.name} ${t.ecode}`.toLowerCase().includes(q.trim().toLowerCase()))
+              .sort((x, y) => Number(!!y.on) - Number(!!x.on) || x.name.localeCompare(y.name))
+              .map(t => (
+              <li key={t.ecode}>
+                <span className={`meet-dot${!t.on ? ' off' : t.on.busy ? ' busy' : t.on.inMeet ? '' : ' away'}`} aria-hidden="true" />
+                <span className="meet-who">{t.name} <span>{t.ecode}</span><small>{!t.on ? 'Offline' : t.on.busy ? 'On a call' : t.on.inMeet ? 'In Meet' : 'Signed in'}</small></span>
+                {t.on?.busy ? null : (
+                  <button type="button" className="meet-callbtn" onClick={() => void call(t.on ?? { ecode: t.ecode, name: t.name, busy: false })}><Video size={16} /> Call</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/**
+ * On every portal page for the test logins: shows the person as "Signed in" to the others, and pops up
+ * an incoming call. Answer opens Cyrix Meet, which picks the call up at once.
+ */
+export function MeetPresence({ ecode, name }: { ecode: string; name: string }) {
+  const [ring, setRing] = useState<{ ecode: string; name: string } | null>(null)
+  const ch = useRef<RealtimeChannel | null>(null)
+  useEffect(() => {
+    if (!MEET_TEST.includes(ecode)) return
+    const c = supabase.channel('cyrix-meet-demo', { config: { presence: { key: ecode }, broadcast: { self: false } } })
+    c.on('broadcast', { event: 'm' }, ({ payload }) => {
+      const m = payload as Msg
+      if (m.to !== ecode) return
+      if (m.type === 'ring') setRing({ ecode: m.from, name: m.name })
+      if (m.type === 'end' || m.type === 'decline') setRing(r => (r?.ecode === m.from ? null : r))
+    })
+    c.subscribe(s => { if (s === 'SUBSCRIBED') void c.track({ name, busy: false, where: 'portal' }) })
+    ch.current = c
+    return () => { void c.unsubscribe(); ch.current = null }
+  }, [ecode, name])
+  if (!ring) return null
+  const decline = () => { void ch.current?.send({ type: 'broadcast', event: 'm', payload: { to: ring.ecode, from: ecode, name, type: 'decline' } }); setRing(null) }
+  return (
+    <div className="meet-ring" role="alertdialog" aria-label="Incoming call">
+      <span className="meet-who">{ring.name} <span>{ring.ecode}</span><small>is calling you</small></span>
+      <button type="button" className="flex h-12 w-12 items-center justify-center rounded-full meet-red" onClick={decline} aria-label="Decline"><PhoneOff size={20} /></button>
+      <a className="flex h-12 w-12 items-center justify-center rounded-full meet-green" href={`/meet?answer=${encodeURIComponent(ring.ecode)}&name=${encodeURIComponent(ring.name)}`} aria-label="Answer"><Phone size={20} /></a>
+    </div>
+  )
+}
