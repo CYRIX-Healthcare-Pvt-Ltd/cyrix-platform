@@ -16,7 +16,7 @@ type Peer = { ecode: string; name: string; busy: boolean; inMeet?: boolean }
 type Msg = { to: string; from: string; name: string; type: 'ring' | 'accept' | 'decline' | 'busy' | 'offer' | 'answer' | 'ice' | 'end'; data?: unknown }
 type Stage = { kind: 'idle' } | { kind: 'calling'; peer: Peer } | { kind: 'ringing'; peer: Peer } | { kind: 'live'; peer: Peer; since: number } | { kind: 'note'; text: string }
 
-const ICE: RTCConfiguration = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }
+const ICE0: RTCConfiguration = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }
 
 export default function Meet() {
   const [me, setMe] = useState<{ ecode: string; name: string } | null>(null)
@@ -31,6 +31,7 @@ export default function Meet() {
   const [now, setNow] = useState(Date.now())
   const [net, setNet] = useState('')
   const remoteS = useRef<MediaStream | null>(null)
+  const ice = useRef<RTCConfiguration>(ICE0)
   const ch = useRef<RealtimeChannel | null>(null)
   const pc = useRef<RTCPeerConnection | null>(null)
   const local = useRef<MediaStream | null>(null)
@@ -59,6 +60,11 @@ export default function Meet() {
       const ecode = (data.user?.email ?? '').split('@')[0].toUpperCase()
       if (!MEET_TEST.includes(ecode)) { setDenied(true); return }
       const e = await supabase.from('employees').select('full_name').eq('ecode', ecode).maybeSingle()
+      // The relay for phones on 4G (push meet_ice); without it, only the free direct path.
+      void supabase.functions.invoke('push', { body: { action: 'meet_ice' } }).then(r => {
+        const l = (r.data as { iceServers?: RTCIceServer[] } | null)?.iceServers
+        if (l?.length) ice.current = { iceServers: l }
+      }, () => {})
       setMe({ ecode, name: (e.data?.full_name as string | undefined)?.trim() || ecode })
       const all = await supabase.from('employees').select('ecode, full_name').in('ecode', MEET_TEST)
       setTeam(MEET_TEST.filter(c => c !== ecode).map(c => ({ ecode: c, name: ((all.data ?? []).find(r => r.ecode === c)?.full_name as string | undefined)?.trim() || c })))
@@ -85,7 +91,7 @@ export default function Meet() {
   }
 
   const makePc = (peer: string) => {
-    const p = new RTCPeerConnection(ICE)
+    const p = new RTCPeerConnection(ice.current)
     p.onicecandidate = e => { if (e.candidate) send({ to: peer, type: 'ice', data: e.candidate.toJSON() }) }
     p.ontrack = e => {
       const [s] = e.streams
