@@ -1,0 +1,40 @@
+/* Festive layer over the portal: data-festival on <html>, layered over light and dark, never replacing them.
+   Switched on in src/festive/gate.ts. */
+:root[data-festival='christmas'] { --fest-a: #c62828; --fest-b: #2e7d32; --fest-c: #f9a825; }
+:root[data-festival='newyear']   { --fest-a: #f9a825; --fest-b: #7c3aed; --fest-c: #0ea5e9; }
+:root[data-festival='diwali']    { --fest-a: #f59e0b; --fest-b: #ea580c; --fest-c: #fde047; }
+:root[data-festival='onam']      { --fest-a: #f4b400; --fest-b: #ef6c00; --fest-c: #2f7d32; }
+:root[data-festival] .portal .bar { position: relative; box-shadow: inset 0 -2px 0 var(--fest-a); }
+:root[data-festival] .portal-main:not(.r1):not(.bd) h1 .r1-hello { color: var(--fest-a); }
+
+.fest-lights { position: absolute; left: 0; right: 0; bottom: -9px; height: 14px; display: flex; justify-content: space-around; pointer-events: none; overflow: hidden; }
+.fest-lights i { width: 7px; height: 10px; border-radius: 50% 50% 45% 45%; margin-top: 2px;
+  background: var(--fest-a); box-shadow: 0 0 8px var(--fest-a); animation: fest-twinkle 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.37s); }
+.fest-lights i:nth-child(3n+2) { background: var(--fest-b); box-shadow: 0 0 8px var(--fest-b); }
+.fest-lights i:nth-child(3n) { background: var(--fest-c); box-shadow: 0 0 8px var(--fest-c); }
+@media (max-width: 479px) { .fest-lights i:nth-child(n+15) { display: none; } }
+@keyframes fest-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .fest-lights i { animation: none; } }
+
+.fest-greet { display: inline-flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0; padding: 0.35rem 0.8rem; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 550; color: var(--ink-900);
+  background: color-mix(in srgb, var(--fest-a) 14%, transparent); border: 1px solid color-mix(in srgb, var(--fest-a) 35%, transparent); }
+.fest-pookalam { width: 22px; height: 22px; flex: none; }
+
+.fest-burst { position: fixed; inset: 0; z-index: 60; pointer-events: none; overflow: hidden; }
+.fest-burst i { position: absolute; top: -20px; left: var(--x); width: calc(9px * var(--s)); height: calc(9px * var(--s)); border-radius: 50%;
+  background: #fff; opacity: 0; animation: fest-fall 5.2s linear var(--d) forwards; }
+.fest-christmas i { background: #fff; box-shadow: 0 0 6px rgba(180, 200, 230, 0.9); }
+:root:not([data-theme='dark']) .fest-christmas i { background: #cfe0f5; }
+.fest-newyear i { border-radius: 2px; width: calc(6px * var(--s)); height: calc(12px * var(--s)); background: var(--fest-a); }
+.fest-newyear i:nth-child(3n) { background: var(--fest-b); } .fest-newyear i:nth-child(3n+1) { background: var(--fest-c); }
+.fest-diwali i { top: auto; bottom: -10px; background: var(--fest-c); box-shadow: 0 0 10px var(--fest-a); animation-name: fest-rise; }
+.fest-onam i { border-radius: 60% 0 60% 0; background: var(--fest-a); }
+.fest-onam i:nth-child(2n) { background: var(--fest-b); }
+@keyframes fest-fall {
+  0% { opacity: 0; transform: translateY(0) rotate(0); } 10% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(105vh) translateX(30px) rotate(var(--r)); } }
+@keyframes fest-rise {
+  0% { opacity: 0; transform: translateY(0) scale(0.6); } 15% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-70vh) scale(1.1); } }

@@ -27,6 +27,9 @@ import { MEET_TEST } from './meetTest'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
 import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
+import { festiveOn } from './festive/gate'
+import { currentFestival } from './festive/festivals'
+import { FestiveBurst, FestiveGreeting, FestiveLights, useFestiveRoot } from './festive/Festive'
 import { speakUpEnabled, speakUpIconVisible } from './lib/speakup/gate'
 import SpeakUpButton from './SpeakUpButton'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
@@ -499,9 +502,16 @@ function Portal() {
     return () => { alive = false }
   }, [])
 
+  // Festival look (Christmas, New Year): src/festive/gate.ts decides who sees it on the live site.
+  const festival = me && festiveOn(me.ecode) ? currentFestival() : null
+  useFestiveRoot(festival)
+
   return (
     <div className={['portal', rankOne && 'r1', myBday && 'bd'].filter(Boolean).join(' ')}>
+      {/* The snow or confetti stays away on a Rank 1 or birthday visit, which already has its own. */}
+      {festival && !rankOne && !myBday && <FestiveBurst f={festival} />}
       <header className="bar">
+        {festival && <FestiveLights />}
         <CyraMark />
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
         {/* Who is signed in, shown the same way every module shows it; a press
@@ -544,6 +554,7 @@ function Portal() {
             one of three large obvious cards. It also answers the question
             the page actually raises — why this person sees three tiles and
             the colleague beside them sees one. */}
+        {festival && <FestiveGreeting f={festival} />}
         <p className="sub portal-sub">The modules assigned to you.</p>
         {/* The Digest bar and the Rank 1s bar on one row, ranking first (the user, 10 Nov: "2 rows in bad, but need both", "first ranking then digest"). */}
         {/* Both bars together, once the Rank 1s are known, so neither arrives first and pushes the other (the user, 11 Nov). */}
