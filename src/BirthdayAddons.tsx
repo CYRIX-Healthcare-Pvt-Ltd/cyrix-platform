@@ -7,12 +7,12 @@ import { CARD_STYLES, cardFileName, cardText, defaultStyle, drawCard, shareCard,
 /*
   Add-ons to Kevin's birthdays (the user, 16 Dec: "lets add on 1,2,4,3"):
   1. a greeting card picture to share on WhatsApp, 2. a written wish, 3. four card designs and "hide my birthday",
-  4. work anniversaries and new joiners. KPI 0353 holds the database side; it is written but not applied, so every call
-  here falls back to what 0339 already has when the new function is missing.
+  4. work anniversaries and new joiners. KPI 0353 holds the database side; every call here still falls back to what
+  0339 has if a new function is ever missing.
 
-  Test builds only for now: off on app.cyrix.in, on every preview link.
+  Live for everybody since 16 Dec (the user: "make this live"; 0353 applied on Mumbai the same evening).
 */
-export const BDAY_ADDONS = typeof window !== 'undefined' && window.location.hostname !== 'app.cyrix.in'
+export const BDAY_ADDONS = true
 
 /** PostgREST's answer when a function does not exist yet (0353 not applied). */
 const missing = (e: { code?: string } | null) => !!e && (e.code === 'PGRST202' || e.code === '42883')
