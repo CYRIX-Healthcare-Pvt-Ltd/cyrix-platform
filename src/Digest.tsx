@@ -672,7 +672,8 @@ function UploadBox({ p, first }: { p: Post; first?: ReactNode }) {
     <div className="digest-upload">
       <input ref={pick} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f) }} />
-      {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {properName(mine.file_name ?? '')}</p>}
+      {/* One small line, the card's shape kept (the user, 16 Dec): the name cut short; View shows the file. */}
+      {mine?.path && <p className="digest-upload-sent" title={properName(mine.file_name ?? '')}><Check size={14} aria-hidden /> <span>Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {properName(mine.file_name ?? '')}</span></p>}
       <div className="digest-upload-row">
         {/* Sent already: the blank form is no use to them, so only View and Replace (the user, 16 Dec). */}
         {!mine?.path && first}
