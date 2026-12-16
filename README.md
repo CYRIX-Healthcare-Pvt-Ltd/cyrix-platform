@@ -18,7 +18,7 @@ run the platform see every app's health, deploys, errors and cost.
 
 | | |
 |---|---|
-| Served at | `https://app.cyrix.in/` (modules one level down: `/kpi`, `/spare`, `/bemmp`, `/revive`, `/travel`, `/tasks`, `/workplace`, `/projects`, `/cyra`, `/pulse`; `/inventory` redirects to `/workplace`). The portal's own pages: `/`, `/ops`, the hidden `/org` (org chart) and `/credits`. `/purchase/` goes to the Procurement Hub (Cyrix PI) server |
+| Served at | `https://app.cyrix.in/` (modules one level down: `/kpi`, `/bemmp`, `/revive`, `/travel`, `/tasks`, `/workplace`, `/projects`, `/cyra`, `/pulse`; `/inventory` redirects to `/workplace`). The portal's own pages: `/`, `/ops`, the hidden `/org` (org chart) and `/credits`, `/expert` (Expert Link), `/speak-up` and `/ombuds` (Speak Up), `/meet` (Cyrix Meet, test logins only). `/spare` was taken out on 14 Dec 2026. `/purchase/` goes to the Procurement Hub (Cyrix PI) server |
 | Stack | React 18, TypeScript, Vite 5, plain CSS, `@supabase/supabase-js`, installable PWA with web push |
 | Database | Shared Supabase project `cyrix-mumbai` (`ejtylrqwvxatbrifksbb`, Mumbai; moved from the Tokyo project on 21 Nov 2026); this repo has no migrations of its own |
 | Sign-in | Employee code → `<ecode>@cyrix.local` + password (Supabase Auth). The session is read by every module on the same origin |
@@ -35,7 +35,7 @@ npm run dev                  # http://localhost:5174
 ```
 
 The dev server proxies `/kpi`, `/spare` and `/bemmp` to those modules' own dev
-servers (ports 5173, 5175, 5176; see `vite.config.ts`), so clicking a tile
+servers (ports 5173, 5175, 5176; see `vite.config.ts`; `/spare` is no longer served on app.cyrix.in), so clicking a tile
 works locally when that module is also running. A module that is not running
 fails to proxy instead of falling back to the portal.
 
@@ -62,6 +62,7 @@ returned, logged or echoed:
 | `RENDER_API_KEY` | Vercel | **yes**, optional | Ops: the CYRA engine's plan and region |
 | `SUPABASE_REGION` | Vercel | no, optional | Ops: region for Supabase's status feed; defaults to `ap-south-1` |
 | `OPS_USD_INR` | Vercel | no, optional | Ops: exchange rate for AI cost in rupees |
+| `SPEAKUP_RELAY_KEY` | Vercel | **yes** | `api/speak-up.js`: the secret the `speakup_*` database functions check, so they answer only this function (KPI 0343) |
 
 None of the shared database's service key is held here: `api/` asks the
 database with the caller's own token or the public anon key, and the database
@@ -148,7 +149,8 @@ There are no tests in this repository.
 - **Maintenance**: one screen for every app (`src/lib/maintenance.ts`, the
   same file in KPI, Travel, Revive Lab and My Task), switched on from
   SW Admin, or by itself when the database stops answering. CYRA reads the
-  switch through `api/maintenance.js`.
+  switch through `api/maintenance.js`. Ops lists every time the switch was
+  turned on or off (KPI 0331).
 - **Tiles can be arranged** per person (long press or held double click), and
   the order is saved to the account (`src/lib/tileOrder.ts`, KPI 0309). Per row
   (3, 4 or 5) and Wide are saved too (`employees.tile_layout`, KPI 0319). Each
@@ -158,6 +160,30 @@ There are no tests in this repository.
 - **Hidden pages**: five taps on the Cyra mark open the org chart at `/org`
   (`src/OrgChart.tsx`, KPI 0321–0323); holding the mark for two seconds opens
   `/credits` (`src/credits/`), the people behind Cyra, for all signed-in staff.
+- **Birthdays** on the home page (KPI 0338–0342, live for everybody since 12 Dec
+  2026): a bar between Rank 1s and Digest (a cake pill on a phone), a pop-up of
+  today's birthdays with Wish, and your own birthday in red (`src/Birthdays.tsx`).
+- **Expert Link** at `/expert` (`src/ExpertLink.tsx`, KPI 0332–0336): the CEL
+  complaint log in the shared frame with its own dark look; `cel_me()` decides
+  who it opens for, and its roles are set on SW Admin's Expert Link tab.
+- **Speak Up** (KPI 0343, since 12 Dec 2026): `/speak-up` sends a concern to the
+  ombudsperson, named or anonymous, sealed in the browser (`src/lib/speakup/`);
+  `/ombuds` is the ombudsperson's inbox with its own sign-in. Everything goes
+  through `api/speak-up.js`, so the database never sees a sender's address. The
+  pages are live; the header icon is shown on app.cyrix.in only to a test group
+  until it is announced (`SPEAK_UP_ICON_LIVE` in `src/lib/speakup/gate.ts`).
+  Design: `docs/superpowers/specs/2026-12-12-speak-up-ombudsperson-design.md`.
+- **Errors from localhost and the office network are not sent to Ops** (the
+  same rule in every app's error reporting), so testing raises no alerts.
+- **Digest Upload** (KPI 0345–0347, live for every desk since 14 Dec 2026): a
+  post can ask each person for a file; the Upload card shows the chosen file
+  first (Change or Send), View opens it in the in-app viewer, and the desk sees
+  who has uploaded, reminds or mails the rest and downloads one ZIP.
+- **Cyrix Meet** at `/meet` (`src/Meet.tsx`, since 15 Dec 2026, a demo for the
+  test logins in `src/meetTest.ts`): one-to-one voice and video calls in the
+  browser (WebRTC), rung through Supabase Realtime, with an incoming-call bar;
+  on 4G the call goes through a relay whose login comes from KPI's `push`
+  action `meet_ice`.
 - **Videos** for Digest posts and how-tos are kept in `public/videos` and linked
   as `app.cyrix.in/videos/...` (KPI 0316–0317).
 - **Storage the browser refuses never crashes the app**: `src/lib/safeStorage.ts`
@@ -168,10 +194,14 @@ There are no tests in this repository.
 | `src/App.tsx` | Sign-in, tiles, admin forwarding, CYRA hand-off |
 | `src/Ops.tsx`, `api/ops.js`, `api/heartbeat.js` | The Ops page and its server half |
 | `src/RankOne.tsx`, `src/Leaders.tsx` | The Rank 1s bar and list |
-| `src/OrgChart.tsx`, `src/credits/` | The hidden org chart and Credits pages |
+| `src/OrgChart.tsx`, `src/credits/` | The hidden org chart and Credits pages (`creditsData.ts`, renamed so Windows builds) |
+| `src/Birthdays.tsx` | Birthdays bar and pop-up on the home page |
+| `src/ExpertLink.tsx`, `src/TrackerPops.tsx` | Expert Link and its Revive Lab / PI pop-ups |
+| `src/SpeakUp.tsx`, `src/Ombuds.tsx`, `api/speak-up.js`, `src/lib/speakup/` | Speak Up and the ombudsperson's inbox |
 | `src/CyraMark.tsx`, `src/Switcher.tsx`, `src/OpsNav.tsx` | The shared Cyra frame: mark, Ctrl+K switcher, Ops side menu |
 | `src/lib/maintenance.ts`, `api/maintenance.js` | The maintenance screen |
-| `src/Digest.tsx` | Cyrix Digest feed and post view |
+| `src/Digest.tsx` | Cyrix Digest feed and post view, Upload card |
+| `src/Meet.tsx`, `src/meetTest.ts` | Cyrix Meet calls and who may try them |
 | `src/DeviceGate.tsx`, `src/lib/session.ts` | Already signed in elsewhere |
 | `src/ForgotPassword.tsx`, `src/lib/passwordOtp.ts` | Password reset by emailed code |
 | `src/lib/push.ts`, `public/push-sw.js`, `src/NotifyCard.tsx` | Web push |
