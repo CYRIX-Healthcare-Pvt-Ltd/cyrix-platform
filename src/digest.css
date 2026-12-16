@@ -495,3 +495,25 @@ a.digest-sheet-btn { text-decoration: none; }
 .digest-write.is-reply { margin: 0.2rem 0 0.6rem 2.4rem; }
 .digest-avatar-img { object-fit: cover; padding: 0; }
 .digest-quiz-score { scroll-margin-top: 1rem; }
+
+/* An Upload (KPI 0345). */
+.digest-upload { display: grid; gap: 8px; }
+.digest-upload-again { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--hue); color: var(--hue); background: transparent; font-weight: 600; font-size: 13px; }
+.digest-upload-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.digest-upload-err { margin: 0; font-size: 12px; color: #dc2626; }
+.digest-upload .spin { animation: digest-upload-spin 1s linear infinite; }
+@keyframes digest-upload-spin { to { transform: rotate(360deg); } }
+.digest-upload-look { display: grid; gap: 8px; }
+.digest-upload-ask { width: min(100%, 420px); gap: 0.6rem; }
+.digest-upload-ask .spin { animation: digest-upload-spin 1s linear infinite; }
+.digest-upload-img { width: 100%; max-height: 55vh; object-fit: contain; border-radius: 10px; background: rgba(127,127,127,.12); }
+.digest-upload-pdf { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.12); color: inherit; font-size: 13px; word-break: break-all; }
+.digest-upload-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.digest-upload-get { text-decoration: none; text-align: center; }
+.digest-upload-again { cursor: pointer; transition: background-color .15s ease, color .15s ease, transform .1s ease; }
+.digest-upload-again:hover:not(:disabled) { background: var(--hue); color: #fff; }
+.digest-upload-again:active:not(:disabled) { transform: scale(.98); }
+.digest-upload-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0 0 12px; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-size: 0.875rem; line-height: 1.5; color: var(--ink-700); cursor: pointer; }
+.digest-upload-sent { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--ok-ink, #14532d); min-width: 0; }
+.digest-upload-sent svg { flex: none; }
+.digest-upload-sent span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

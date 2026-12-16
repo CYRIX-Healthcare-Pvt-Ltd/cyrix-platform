@@ -150,7 +150,7 @@ interface SecurityData {
 type Part<T> = { state: 'loading' } | { state: 'off' } | { state: 'failed'; error: string } | { state: 'ok'; data: T }
 
 const MODULE_NAMES: Record<string, string> = {
-  portal: 'Portal', cyra: 'Cyra Assist', pulse: 'Pulse', kpi: 'KPI', spare: 'Spare Mapping', bemmp: 'BEMMP', revive: 'Revive Lab', travel: 'Travel Expense', tasks: 'My Task',
+  portal: 'Portal', cyra: 'Cyra Assist', pulse: 'Pulse', kpi: 'KPI', bemmp: 'BEMMP', revive: 'Revive Lab', travel: 'Travel Expense', tasks: 'My Task',
   workplace: 'Workplace', projects: 'Projects',
 }
 
@@ -186,7 +186,6 @@ interface DbData {
 const APPS: { key: string; name: string; ids: string[]; project?: string; repo?: string }[] = [
   { key: 'portal', name: 'Portal', ids: ['portal'], project: 'cyrix-platform', repo: 'cyrix-platform' },
   { key: 'kpi', name: 'KPI', ids: ['kpi', 'db-shared'], project: 'cyrix-kpi', repo: 'Cyrix-KPI' },
-  { key: 'spare', name: 'Spare Mapping', ids: ['spare'], project: 'cyrix-spare-mapping', repo: 'Cyrix-Spare-Mapping' },
   { key: 'bemmp', name: 'BEMMP', ids: ['bemmp'], project: 'cyrix-bemmp-dashboard', repo: 'Cyrix-Bemmp-Dashboard' },
   { key: 'revive', name: 'Revive Lab', ids: ['revive'], project: 'cyrix-revive-lab', repo: 'Cyrix-Revive-Lab' },
   { key: 'travel', name: 'Travel Expense', ids: ['travel'], project: 'cyrix-travel', repo: 'cyrix-travel' },
@@ -1050,7 +1049,7 @@ function StatusPanel({ health, deploys }: { health: Part<HealthData>; deploys: P
     return m
   }, [deploys])
   const project: Record<string, string> = {
-    portal: 'cyrix-platform', kpi: 'cyrix-kpi', spare: 'cyrix-spare-mapping', bemmp: 'cyrix-bemmp-dashboard',
+    portal: 'cyrix-platform', kpi: 'cyrix-kpi', bemmp: 'cyrix-bemmp-dashboard',
     revive: 'cyrix-revive-lab', travel: 'cyrix-travel', tasks: 'cyrix-task', cyra: 'cyrix-cyra',
     inventory: 'cyrix-workplace', workplace: 'cyrix-workplace', projects: 'cyrix-projects',
   }

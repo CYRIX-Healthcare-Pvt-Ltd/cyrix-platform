@@ -19,10 +19,11 @@ import Ops from './Ops'
 import { deviceCheck, sessionIdOf, sessionState, type DeviceCheck } from './lib/session'
 import type { Session } from '@supabase/supabase-js'
 import {
-  ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, LayoutGrid, LogOut, ArrowRight, Loader2,
+  ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, LayoutGrid, LogOut, ArrowRight, Loader2, Video,
   Eye, EyeOff, ShoppingCart, BarChart3, FolderKanban, Headset,
 } from 'lucide-react'
 import { supabase, ecodeToEmail, type Module } from './lib/supabase'
+import { MEET_TEST } from './meetTest'
 import { arrange, useArrange, useTileOrder } from './lib/tileOrder'
 import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
@@ -31,6 +32,8 @@ import SpeakUpButton from './SpeakUpButton'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
 const OrgChart = lazy(() => import('./OrgChart'))
 const ExpertLink = lazy(() => import('./ExpertLink'))
+const Meet = lazy(() => import('./Meet'))
+const MeetPresence = lazy(() => import('./Meet').then(m => ({ default: m.MeetPresence })))
 // The Credits easter egg (the user, 5 Dec): its own chunk, fetched only on /credits.
 const Credits = lazy(() => import('./credits/Credits'))
 // Speak Up (KPI 0343): preview-only until the core group approves (lib/speakup/gate).
@@ -51,7 +54,7 @@ const Ombuds = lazy(() => import('./Ombuds'))
 // Every icon name app_modules uses must be here: a missing one falls back to LayoutGrid, which is how Pulse
 // (BarChart3) and Projects (FolderKanban) came to show the same grid (the user, 4 Dec: "repetitive icons").
 const ICONS: Record<string, typeof ClipboardList> = {
-  ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, ShoppingCart,
+  ClipboardList, QrCode, Activity, Wrench, Navigation, ListChecks, Stethoscope, Gauge, Briefcase, Newspaper, ShoppingCart, Video,
   BarChart3, FolderKanban, Headset,
 }
 
@@ -170,6 +173,8 @@ export default function App() {
   // /org: the whole organisation for anyone signed in, reached by its address or five taps on the Cyra mark (KPI 0321).
   if (window.location.pathname.replace(/\/+$/, '') === '/org') return <Suspense fallback={<Splash />}><OrgChart /></Suspense>
   // /expert: Expert Link, the CEL complaint log (KPI 0332); cel_me() decides who it opens for.
+  // /meet: Cyrix Meet, one-to-one calls, a demo for the test logins only (the user, 15 Dec).
+  if (window.location.pathname.replace(/\/+$/, '') === '/meet') return <Suspense fallback={<Splash />}><Meet /></Suspense>
   if (/^\/expert(\/|$)/.test(window.location.pathname)) return <Suspense fallback={<Splash />}><ExpertLink /></Suspense>
   // /credits: the people behind Cyra, for anyone signed in; held Cyra mark or the address.
   if (window.location.pathname.replace(/\/+$/, '') === '/credits') return <Suspense fallback={<Splash />}><Credits /></Suspense>
@@ -575,10 +580,11 @@ function Portal() {
           </p>
         )}
 
+        {me && MEET_TEST.includes(me.ecode) && <Suspense fallback={null}><MeetPresence ecode={me.ecode} name={me.full_name} /></Suspense>}
         {modules && modules.length > 0 && (
-          <Tiles uid={me?.id} saved={me?.tiles ?? null} savedLayout={me?.layout ?? null} arriving={arriving} openCyra={openCyra} items={(digestDesk
+          <Tiles uid={me?.id} saved={me?.tiles ?? null} savedLayout={me?.layout ?? null} arriving={arriving} openCyra={openCyra} items={[...(digestDesk
             ? [...modules, { code: 'digest', name: 'Cyrix Digest', description: 'Post news, meetings and polls', path: '/kpi/digest', icon: 'Newspaper', sort_order: 999, is_active: true }]
-            : modules)} />
+            : modules), ...(MEET_TEST.includes(me?.ecode ?? '') ? [{ code: 'meet', name: 'Cyrix Meet', description: 'Voice and video calls', path: '/meet', icon: 'Video', sort_order: 1000, is_active: true }] : [])]} />
         )}
 
         {/* Company news and meetings, under the tiles (KPI 0163). */}

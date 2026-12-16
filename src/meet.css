@@ -1,0 +1,44 @@
+.meet-wrap { max-width: 40rem; margin: 0 auto; padding: 16px; min-height: 100dvh; box-sizing: border-box; }
+.meet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.meet-head h1 { font-size: 20px; font-weight: 600; margin: 0; }
+.meet-icon { display: inline-flex; padding: 6px; border-radius: 8px; color: inherit; }
+.meet-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fbbf24; color: #000; }
+.meet-sub { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: 12px 0 8px; }
+.meet-muted { font-size: 13px; opacity: .6; }
+.meet-link { font-size: 14px; }
+.meet-note { font-size: 13px; padding: 10px 12px; border-radius: 10px; background: rgba(127,127,127,.12); }
+.meet-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.meet-list li { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid rgba(127,127,127,.25); border-radius: 12px; }
+.meet-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+.meet-who { flex: 1; font-weight: 600; font-size: 15px; } .meet-who span { font-weight: 400; font-size: 12px; opacity: .6; margin-left: 4px; }
+.meet-callbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #16a34a; color: #fff; font-weight: 600; font-size: 14px; }
+.meet-call { position: relative; height: calc(100dvh - 90px); border-radius: 16px; overflow: hidden; background: #0b0d12; color: #fff; }
+.meet-remote { width: 100%; height: 100%; object-fit: cover; background: #0b0d12; }
+.meet-over { position: absolute; top: 16px; left: 0; right: 0; text-align: center; }
+.meet-name { font-size: 20px; font-weight: 600; margin: 0; } .meet-name span { font-size: 13px; opacity: .7; font-weight: 400; }
+.meet-state { font-size: 14px; opacity: .8; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+.meet-local { position: absolute; right: 12px; bottom: 100px; width: 96px; height: 128px; object-fit: cover; border-radius: 12px; border: 2px solid rgba(255,255,255,.6); background: #000; }
+.meet-local.off { display: none; }
+.meet-bar { position: absolute; bottom: 20px; left: 0; right: 0; display: flex; justify-content: center; gap: 18px; }
+.meet-grey { background: rgba(255,255,255,.18); color: #fff; border: 0; } .meet-red { background: #dc2626; color: #fff; border: 0; } .meet-green { background: #16a34a; color: #fff; border: 0; }
+.meet-dot.off { background: rgba(127,127,127,.5); }
+.meet-search { width: 100%; box-sizing: border-box; min-height: 42px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(127,127,127,.3); background: transparent; color: inherit; font-size: 16px; }
+.meet-dot.away { background: #f59e0b; }
+.meet-who small { display: block; font-size: 12px; font-weight: 400; opacity: .6; margin-left: 0; }
+.meet-ring { position: fixed; z-index: 60; left: 12px; right: 12px; top: 12px; max-width: 28rem; margin: 0 auto; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: #0b0d12; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.meet-dot.busy { background: #dc2626; }
+.meet-callbtn { cursor: pointer; transition: background .15s, transform .1s; }
+.meet-callbtn:hover { background: #15803d; }
+.meet-callbtn:active { transform: scale(.96); }
+.meet-grey, .meet-red, .meet-green { cursor: pointer; transition: filter .15s; }
+.meet-grey:hover, .meet-red:hover, .meet-green:hover { filter: brightness(1.15); }
+.meet-local.mirror { transform: scaleX(-1); }
+.meet-cb { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.meet-cb-o { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: transform .12s, filter .15s; }
+.meet-cb:hover .meet-cb-o { filter: brightness(1.15); } .meet-cb:active .meet-cb-o { transform: scale(.92); }
+.meet-cb-l { font-size: 12px; opacity: .85; }
+.meet-white { background: #fff; color: #111; } .meet-grey { background: rgba(255,255,255,.2); color: #fff; backdrop-filter: blur(8px); }
+.meet-bar { gap: 22px !important; bottom: 24px !important; }
+.meet-remote.mirror { transform: scaleX(-1); } .meet-remote.hide { opacity: 0; }
+.meet-avatar { position: absolute; top: 42%; left: 50%; transform: translate(-50%,-50%); width: 112px; height: 112px; border-radius: 50%; background: #3C3489; color: #fff; font-size: 40px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.meet-local { bottom: 120px !important; }

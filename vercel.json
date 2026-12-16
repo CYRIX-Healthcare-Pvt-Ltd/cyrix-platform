@@ -28,20 +28,12 @@
       "destination": "https://cyrix-kpi.vercel.app/kpi/"
     },
     {
-      "source": "/spare/",
-      "destination": "https://cyrix-spare-mapping.vercel.app/spare/"
-    },
-    {
       "source": "/bemmp/",
       "destination": "https://cyrix-bemmp-dashboard.vercel.app/bemmp/"
     },
     {
       "source": "/kpi/:path*",
       "destination": "https://cyrix-kpi.vercel.app/kpi/:path*"
-    },
-    {
-      "source": "/spare/:path*",
-      "destination": "https://cyrix-spare-mapping.vercel.app/spare/:path*"
     },
     {
       "source": "/bemmp/api/:path*",
@@ -128,7 +120,7 @@
       ]
     },
     {
-      "source": "/(kpi|spare|bemmp|pulse|revive|travel|tasks|workplace|projects|cyra)/assets/(.*)",
+      "source": "/(kpi|bemmp|pulse|revive|travel|tasks|workplace|projects|cyra)/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]

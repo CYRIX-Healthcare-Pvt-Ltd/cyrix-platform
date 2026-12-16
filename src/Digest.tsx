@@ -1,11 +1,12 @@
 import { local } from './lib/storage'
 import Md, { plain } from './Md'
 import FileView from './FileView'
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Heart, MessageCircle, Megaphone, Newspaper, Send, Trash2, Video, X, MapPin, Clock, ChevronRight, BarChart3, Check,
   TriangleAlert, Pin, Briefcase, CalendarClock, ClipboardList, Pencil, PlayCircle, Play, FileText, Trophy, EyeOff, Timer,
-  AlarmClock, Pause, RotateCcw,
+  AlarmClock, Pause, RotateCcw, FileUp, Loader2,
+  Eye, Download,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { supabase } from './lib/supabase'
@@ -38,9 +39,9 @@ export interface Post {
   pdf_url?: string | null; pdf_name?: string | null
 }
 /** Every kind of post (0170; the user: "announcement, alerts, notice, vacancy"). */
-type Kind = 'news' | 'announcement' | 'alert' | 'notice' | 'vacancy' | 'meeting' | 'poll' | 'form' | 'video' | 'quiz'
+type Kind = 'news' | 'announcement' | 'alert' | 'notice' | 'vacancy' | 'meeting' | 'poll' | 'form' | 'video' | 'quiz' | 'upload'
 const KIND_WORD: Record<Kind, string> = {
-  news: 'News', announcement: 'Announcement', alert: 'Alert', notice: 'Notice', vacancy: 'Vacancy', meeting: 'Meeting', poll: 'Poll', form: 'Form', video: 'Video', quiz: 'Quiz',
+  news: 'News', announcement: 'Announcement', alert: 'Alert', notice: 'Notice', vacancy: 'Vacancy', meeting: 'Meeting', poll: 'Poll', form: 'Form', video: 'Video', quiz: 'Quiz', upload: 'Upload',
 }
 /** One of the named colours, or any colour as #rrggbb (0168). */
 type Hue = string
@@ -131,7 +132,7 @@ const where = (p: Post) => {
   return l.includes('meet.google') ? 'Google Meet' : l.includes('teams.') ? 'Microsoft Teams' : l.includes('zoom.') ? 'Zoom' : null
 }
 const KindIcon = ({ p, size = 18 }: { p: Post; size?: number }) => {
-  const I = { news: Newspaper, announcement: Megaphone, alert: TriangleAlert, notice: Pin, vacancy: Briefcase, meeting: Video, poll: BarChart3, form: ClipboardList, video: PlayCircle, quiz: Trophy }[p.kind] ?? Newspaper
+  const I = { news: Newspaper, announcement: Megaphone, alert: TriangleAlert, notice: Pin, vacancy: Briefcase, meeting: Video, poll: BarChart3, form: ClipboardList, video: PlayCircle, quiz: Trophy, upload: FileUp }[p.kind] ?? Newspaper
   return <I size={size} />
 }
 /** How to apply: an email address becomes an email; anything else is a link. */
@@ -310,6 +311,8 @@ export default function Digest() {
       ? <FormCard key={p.id} p={p} onOpen={setOpen} />
       : p.kind === 'quiz'
       ? <QuizCard key={p.id} p={p} onOpen={setOpen} />
+      : p.kind === 'upload'
+      ? <UploadCard key={p.id} p={p} onOpen={setOpen} />
       : <NewsCard key={p.id} p={p} onLike={like} onOpen={setOpen} />)),
   ]
 
@@ -344,7 +347,7 @@ export default function Digest() {
                     ? `Meeting · ${new Date(p.meet_at!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
                     : `${KIND_WORD[p.kind]} · ${desk(p)} · ${ago(p.created_at)}`}</span>
                 </span>
-                {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && <span className="digest-row-n"><Heart size={13} /> {p.likes}</span>}
+                {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && p.kind !== 'upload' && <span className="digest-row-n"><Heart size={13} /> {p.likes}</span>}
               </button>
             ))}
           </div>
@@ -584,6 +587,152 @@ function FormCard({ p, onOpen }: { p: Post; onOpen: (p: Post) => void }) {
           ? <p className="digest-form-sent"><Check size={15} /> Submitted{!closed && closes && again ? ` · you can change it until ${closesOn(closes)}` : ''}</p>
           : closed ? <p className="digest-poll-meta">This form has closed.</p>
           : <button type="button" className="digest-vote digest-form-go" onClick={() => onOpen(p)}><Pencil size={15} /> Fill in</button>}
+        <div className="digest-news-foot">
+          <button type="button" className="digest-like" onClick={() => onOpen(p)}><MessageCircle size={16} /> {p.comments}</button>
+          <span className="digest-ago">{ago(p.created_at)}</span>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+/**
+ * An Upload (KPI 0345; the user, 14 Dec: insurance forms, "each employee uploads their own"): a PDF or a photo,
+ * 10 MB, sent from the card in one press and replaced until it closes. Only the post's desk sees the files.
+ */
+type MyUpload = { path: string | null; file_name: string | null; uploaded_at: string | null; closes_at: string | null }
+const UPLOAD_TYPES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+
+/** A file name in capitals reads as shouting: shown in proper case, codes like E1427 kept (the user, 16 Dec). */
+const properName = (name: string): string => {
+  const dot = name.lastIndexOf('.')
+  const stem = dot > 0 ? name.slice(0, dot) : name
+  const ext = dot > 0 ? name.slice(dot).toLowerCase() : ''
+  if (stem !== stem.toUpperCase()) return stem + ext
+  return stem.toLowerCase().replace(/[a-z0-9]+/g, w => (/\d/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))) + ext
+}
+/** A public storage link that saves the file under its own name instead of opening it. */
+const asDownload = (url: string, name: string | null | undefined) =>
+  name ? `${url}${url.includes('?') ? '&' : '?'}download=${encodeURIComponent(name)}` : url
+
+function UploadBox({ p, first }: { p: Post; first?: ReactNode }) {
+  const [mine, setMine] = useState<MyUpload | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const pick = useRef<HTMLInputElement>(null)
+  const preview = p.id === PREVIEW_ID
+  const load = useCallback(async () => {
+    if (preview) { setMine({ path: null, file_name: null, uploaded_at: null, closes_at: new Date(Date.now() + 7 * 864e5).toISOString() }); return }
+    const { data } = await supabase.rpc('digest_upload_mine', { p_id: p.id })
+    setMine(((data ?? []) as MyUpload[])[0] ?? null)
+  }, [p.id, preview])
+  useEffect(() => { void load() }, [load])
+  const closes = mine?.closes_at ?? null
+  const closed = !!closes && new Date(closes).getTime() < Date.now()
+
+  // Chosen, then seen, then sent (the user, 14 Dec: "better show preview and send").
+  const [chosen, setChosen] = useState<{ file: File; url: string } | null>(null)
+  useEffect(() => () => { if (chosen) URL.revokeObjectURL(chosen.url) }, [chosen])
+  const choose = (file: File) => {
+    setErr(null)
+    if (!UPLOAD_TYPES[file.type]) { setErr('Choose a PDF or a photo (JPG or PNG).'); return }
+    if (file.size > 10 * 1024 * 1024) { setErr('The file must be under 10 MB.'); return }
+    setChosen({ file, url: URL.createObjectURL(file) })
+  }
+  const send = async (file: File) => {
+    setErr(null)
+    const ext = UPLOAD_TYPES[file.type]
+    setBusy(true)
+    try {
+      const { data: auth } = await supabase.auth.getUser()
+      const { data: me } = await supabase.from('employees').select('id').eq('auth_user_id', auth.user?.id ?? '').limit(1).maybeSingle()
+      if (!me) throw new Error('Sign in again, then upload.')
+      const path = `${p.id}/${(me as { id: string }).id}/${crypto.randomUUID()}.${ext}`
+      const up = await supabase.storage.from('digest-files').upload(path, file, { contentType: file.type })
+      if (up.error) throw new Error(up.error.message)
+      const { data: old, error } = await supabase.rpc('digest_upload_save', { p_id: p.id, p_path: path, p_name: file.name, p_size: file.size })
+      if (error) { void supabase.storage.from('digest-files').remove([path]); throw new Error(error.message) }
+      if (old) void supabase.storage.from('digest-files').remove([old as string])
+      setChosen(null)
+      await load()
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+
+  // The sent file in the app's own viewer, a pop-up over the page (the user, 16 Dec).
+  const [seeing, setSeeing] = useState<string | null>(null)
+  const view = async () => {
+    if (!mine?.path) return
+    setErr(null)
+    const { data, error } = await supabase.storage.from('digest-files').createSignedUrl(mine.path, 600)
+    if (error || !data?.signedUrl) { setErr('The file could not be opened. Try again.'); return }
+    setSeeing(data.signedUrl)
+  }
+
+  return (
+    <div className="digest-upload">
+      <input ref={pick} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden
+        onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f) }} />
+      {/* One small line, the card's shape kept (the user, 16 Dec): the name cut short; View shows the file. */}
+      {mine?.path && <p className="digest-upload-sent" title={properName(mine.file_name ?? '')}><Check size={14} aria-hidden /> <span>Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {properName(mine.file_name ?? '')}</span></p>}
+      <div className="digest-upload-row">
+        {/* Sent already: the blank form is no use to them, so only View and Replace (the user, 16 Dec). */}
+        {!mine?.path && first}
+        {/* The sent file, to look at again (the user, 16 Dec: "need view option"). */}
+        {mine?.path && (
+          <button type="button" className="digest-upload-again" onClick={() => void view()}>
+            <Eye size={15} /> View
+          </button>
+        )}
+        {closed
+          ? <p className="digest-poll-meta">This upload has closed.</p>
+          : <button type="button" className={mine?.path ? 'digest-upload-again' : 'digest-vote digest-form-go'} disabled={busy || !mine} onClick={() => { if (!preview) pick.current?.click() }}>
+              {busy ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} {busy ? 'Uploading' : mine?.path ? 'Replace' : 'Upload my file'}
+            </button>}
+      </div>
+      {err && !chosen && <p className="digest-upload-err" role="alert">{err}</p>}
+      {seeing && mine?.file_name && createPortal(
+        <FileView url={seeing} name={properName(mine.file_name)} onClose={() => setSeeing(null)} />, document.body)}
+      {chosen && createPortal(
+        <div className="digest-quiz-ask-shade" style={tint(p.color)} onClick={e => { if (e.target === e.currentTarget && !busy) setChosen(null) }}>
+          <div className="digest-quiz-ask digest-upload-ask" role="alertdialog" aria-modal="true" aria-label="Send this file?">
+            <strong>Send this file?</strong>
+            <span className="digest-quiz-ask-sub">{p.title}</span>
+            {chosen.file.type.startsWith('image/')
+              ? <img src={chosen.url} alt="" className="digest-upload-img" />
+              : <a href={chosen.url} target="_blank" rel="noreferrer" className="digest-upload-pdf"><FileText size={18} /> <span>{chosen.file.name}<br /><small>{(chosen.file.size / 1048576).toFixed(1)} MB · View</small></span></a>}
+            {err && <p className="digest-upload-err" role="alert">{err}</p>}
+            <div className="digest-quiz-ask-go">
+              <button type="button" className="digest-quiz-ask-no" disabled={busy} onClick={() => pick.current?.click()}>Change</button>
+              <button type="button" className="digest-vote" disabled={busy} onClick={() => void send(chosen.file)}>
+                {busy ? <Loader2 size={15} className="spin" /> : <Send size={15} />} {busy ? 'Sending' : 'Send'}
+              </button>
+            </div>
+          </div>
+        </div>, document.body)}
+    </div>
+  )
+}
+
+function UploadCard({ p, onOpen }: { p: Post; onOpen: (p: Post) => void }) {
+  return (
+    <article className="digest-pollcard" style={tint(p.color)}>
+      <div className="digest-pollcard-head" style={{ background: grad(p.color) }}>
+        <div className="digest-meeting-top">
+          <span className="digest-badge"><FileUp size={13} /> Upload</span>
+          {p.is_test && <span className="digest-test-chip">Test · only you can see this</span>}
+          <span className="digest-by">{desk(p)}</span>
+        </div>
+        <button type="button" className="digest-pollcard-q" onClick={() => onOpen(p)}>{p.title}</button>
+      </div>
+      <div className="digest-pollcard-body">
+        {/* Two lines of the description, as on a news card; a press opens the whole post (the user, 16 Dec). */}
+        {p.body && <button type="button" className="digest-upload-desc" onClick={() => onOpen(p)}>{plain(p.body)}</button>}
+        {/* The form to fill, downloaded from the card, beside Upload in one row (the user, 16 Dec). */}
+        <UploadBox p={p} first={p.pdf_url && (
+          <a className="digest-upload-again digest-upload-get" href={asDownload(p.pdf_url, p.pdf_name)} download={p.pdf_name ?? true}>
+            <Download size={15} /> Download form
+          </a>
+        )} />
         <div className="digest-news-foot">
           <button type="button" className="digest-like" onClick={() => onOpen(p)}><MessageCircle size={16} /> {p.comments}</button>
           <span className="digest-ago">{ago(p.created_at)}</span>
@@ -1276,7 +1425,8 @@ function PostSheet({ p, onClose, onLike, onJoin }: { p: Post; onClose: () => voi
         {p.kind === 'poll' && <PollBody p={p} />}
         {p.kind === 'form' && <FormBody p={p} />}
         {p.kind === 'quiz' && <QuizBody p={p} />}
-        {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && (
+        {p.kind === 'upload' && <UploadBox p={p} />}
+        {p.kind !== 'meeting' && p.kind !== 'poll' && p.kind !== 'form' && p.kind !== 'quiz' && p.kind !== 'upload' && (
           <button type="button" className={p.liked ? 'digest-bigheart on' : 'digest-bigheart'} onClick={() => onLike(p)} aria-pressed={p.liked}>
             <Heart size={18} fill={p.liked ? 'currentColor' : 'none'} /> {p.likes} {p.likes === 1 ? 'like' : 'likes'}
           </button>
@@ -1434,6 +1584,7 @@ export function DigestPreview() {
               : post.kind === 'poll' ? <PollCard p={post} onOpen={() => setView('open')} />
               : post.kind === 'form' ? <FormCard p={post} onOpen={() => setView('open')} />
               : post.kind === 'quiz' ? <QuizCard p={post} onOpen={() => setView('open')} />
+              : post.kind === 'upload' ? <UploadCard p={post} onOpen={() => setView('open')} />
               : <NewsCard p={post} onLike={noop} onOpen={() => setView('open')} />}
           </div>
         </section>

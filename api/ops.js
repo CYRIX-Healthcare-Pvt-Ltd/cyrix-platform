@@ -42,11 +42,12 @@ const SUPABASE_TOKEN = process.env.SUPABASE_ACCESS_TOKEN || ''
 const RENDER_KEY = process.env.RENDER_API_KEY || ''
 const SHARED_REF = (SHARED_URL.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/) ?? [])[1] ?? ''
 // Vercel project per app, for Web Analytics. Workplace was cyrix-inventory until it was renamed.
-const VERCEL_PROJECTS = { portal: 'cyrix-platform', kpi: 'cyrix-kpi', spare: 'cyrix-spare-mapping', bemmp: 'cyrix-bemmp-dashboard',
+// Spare Mapping was taken out on 14 Dec 2026 (no users; its code stays on GitHub).
+const VERCEL_PROJECTS = { portal: 'cyrix-platform', kpi: 'cyrix-kpi', bemmp: 'cyrix-bemmp-dashboard',
   revive: 'cyrix-revive-lab', travel: 'cyrix-travel', tasks: 'cyrix-task', workplace: 'cyrix-workplace', projects: 'cyrix-projects', cyra: 'cyrix-cyra' }
 const ORG = 'CYRIX-Healthcare-Pvt-Ltd'
 const REPOS = (process.env.OPS_REPOS ||
-  'cyrix-platform,Cyrix-KPI,Cyrix-Spare-Mapping,Cyrix-Bemmp-Dashboard,Cyrix-Revive-Lab,cyrix-travel,cyrix-task,Cyrix-Workplace,Cyrix-Projects,Cyrix-Cyra,Cyrix-Pulse')
+  'cyrix-platform,Cyrix-KPI,Cyrix-Bemmp-Dashboard,Cyrix-Revive-Lab,cyrix-travel,cyrix-task,Cyrix-Workplace,Cyrix-Projects,Cyrix-Cyra,Cyrix-Pulse')
   .split(',').map(s => s.trim()).filter(Boolean)
 
 /**
@@ -57,7 +58,6 @@ const REPOS = (process.env.OPS_REPOS ||
 const TARGETS = [
   { id: 'portal', name: 'Portal', group: 'Vercel', url: 'https://app.cyrix.in/' },
   { id: 'kpi', name: 'KPI', group: 'Vercel', url: 'https://cyrix-kpi.vercel.app/kpi/' },
-  { id: 'spare', name: 'Spare Mapping', group: 'Vercel', url: 'https://cyrix-spare-mapping.vercel.app/spare/' },
   { id: 'bemmp', name: 'BEMMP Dashboard', group: 'Vercel', url: 'https://cyrix-bemmp-dashboard.vercel.app/bemmp/' },
   { id: 'revive', name: 'Revive Lab', group: 'Vercel', url: 'https://cyrix-revive-lab.vercel.app/revive/' },
   { id: 'travel', name: 'Travel Expense', group: 'Vercel', url: 'https://cyrix-travel.vercel.app/travel/' },
