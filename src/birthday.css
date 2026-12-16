@@ -132,3 +132,56 @@
   color: #c8102e; font: inherit; font-size: 0.85rem; font-weight: 800; cursor: pointer; }
 :root[data-theme='dark'] .bd-wall-more { color: #ff6b7d; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .bd-wall-more { color: #ff6b7d; } }
+
+/* Add-ons (BirthdayAddons.tsx; the user, 16 Dec): card, written wish, celebrations, hide. Test builds only for now. */
+.bd-row.writing { border-bottom: 0; }
+.bd-card-btn { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; height: 2.1rem; padding: 0 0.8rem; border-radius: 10px;
+  border: 0; background: color-mix(in srgb, #c8102e 10%, var(--white)); color: #c8102e; font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.bd-card-btn.icon { width: 2.1rem; padding: 0; justify-content: center; }
+.bd-card-btn.mine { margin: 0.5rem 0 0.6rem; }
+.bd-card-btn:hover { background: color-mix(in srgb, #c8102e 18%, var(--white)); }
+.bd-notes { display: grid; gap: 0.45rem; margin: 0.4rem 0 0.2rem; }
+.bd-note { display: flex; gap: 0.55rem; align-items: flex-start; }
+.bd-note p { margin: 0; padding: 0.45rem 0.7rem; border-radius: 4px 14px 14px 14px; background: var(--white); font-size: 0.85rem; color: var(--ink-800);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
+.bd-note p b { display: block; font-size: 0.72rem; color: #c8102e; }
+.bdw { padding: 0 0.1rem 0.8rem 3.4rem; border-bottom: 1px solid var(--ink-100); display: grid; gap: 0.5rem; }
+.bdw-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.bdw-chips button { border: 1px solid var(--ink-200); background: var(--white); color: var(--ink-700); border-radius: 999px; padding: 0.3rem 0.7rem;
+  font: inherit; font-size: 0.78rem; cursor: pointer; }
+.bdw-chips button.on, .bdw-chips button:hover { border-color: #e24b4a; color: #c8102e; background: color-mix(in srgb, #e24b4a 8%, var(--white)); }
+.bdw textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 3.2rem; border: 1px solid var(--ink-200); border-radius: 10px;
+  padding: 0.55rem 0.7rem; font: inherit; font-size: 0.88rem; background: var(--white); color: var(--ink-950); }
+.bdw textarea:focus { outline: 2px solid color-mix(in srgb, #e24b4a 50%, transparent); border-color: transparent; }
+.bdw-foot { display: flex; align-items: center; gap: 0.5rem; }
+.bdw-count { margin-right: auto; font-size: 0.72rem; color: var(--ink-400); }
+.bdw-cancel { border: 0; background: none; color: var(--ink-500); font: inherit; font-size: 0.85rem; cursor: pointer; padding: 0 0.4rem; }
+.bdw-send:disabled { opacity: 0.5; cursor: default; }
+.bdh { display: flex; gap: 0.55rem; align-items: flex-start; margin: 1.1rem 0 0.3rem; padding-top: 0.9rem; border-top: 1px solid var(--ink-100);
+  font-size: 0.8rem; color: var(--ink-500); cursor: pointer; }
+.bdh input { margin-top: 0.15rem; accent-color: #c8102e; }
+.bdh.off { opacity: 0.6; cursor: default; }
+
+.bdc-shade { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 1rem; background: rgb(10 10 12 / 0.72);
+  backdrop-filter: blur(4px); animation: bdc-in 180ms ease both; }
+.bdc-panel { position: relative; width: min(30rem, 100%); display: grid; justify-items: center; gap: 0.6rem; padding: 1.1rem 0.9rem 1rem;
+  border-radius: 20px; background: var(--white); box-shadow: 0 24px 60px rgb(0 0 0 / 0.35); }
+.bdc-close { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; width: 2rem; height: 2rem; display: grid; place-items: center; border: 0;
+  border-radius: 999px; background: var(--ink-100); color: var(--ink-700); cursor: pointer; }
+.bdc-stage { display: flex; align-items: center; gap: 0.4rem; width: 100%; }
+.bdc-card { flex: 1; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--ink-100); display: grid; place-items: center; }
+.bdc-card img { width: 100%; height: 100%; display: block; }
+.bdc-wait { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--ink-200); border-top-color: #c8102e; animation: bdc-spin 0.8s linear infinite; }
+.bdc-arrow { flex: none; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border: 0; border-radius: 999px; background: var(--ink-100);
+  color: var(--ink-800); cursor: pointer; }
+.bdc-dots { display: flex; gap: 0.4rem; }
+.bdc-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--ink-200); cursor: pointer; transition: width 160ms ease; }
+.bdc-dots button.on { width: 22px; background: #c8102e; }
+.bdc-name { margin: 0; font-size: 0.78rem; color: var(--ink-500); }
+.bdc-go { display: inline-flex; align-items: center; gap: 0.45rem; height: 2.7rem; padding: 0 1.4rem; border: 0; border-radius: 12px; background: #25a244;
+  color: #fff; font: inherit; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+.bdc-go:disabled { opacity: 0.5; }
+.bdc-note { margin: 0; font-size: 0.8rem; color: var(--ink-600); text-align: center; }
+@keyframes bdc-in { from { opacity: 0; } }
+@keyframes bdc-spin { to { transform: rotate(360deg); } }
+@media (max-width: 520px) { .bdw { padding-left: 0.1rem; } .bdc-arrow { display: none; } }

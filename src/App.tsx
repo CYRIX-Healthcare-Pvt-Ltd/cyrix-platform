@@ -12,6 +12,7 @@ import Digest, { DigestTeaser } from './Digest'
 import { RankOneChip, RankOneDust, useRankOne } from './RankOne'
 import Leaders, { useRankOnes } from './Leaders'
 import Birthdays, { BirthdayChip, BirthdaySky, useBirthdays } from './Birthdays'
+import { useMilestones } from './BirthdayAddons'
 import { dropPush } from './lib/push'
 import ForgotPassword from './ForgotPassword'
 import DeviceGate from './DeviceGate'
@@ -371,6 +372,9 @@ function Portal() {
   // Today's birthdays (KPI 0339; the user, 12 Dec): a third bar, and my own birthday in red with balloons.
   const [bdays, setBdays] = useBirthdays(!!me && adminLogin === false)
   const myBday = !!bdays?.some(b => b.me)
+  // Work anniversaries and new joiners (KPI 0353; the user, 16 Dec), test builds only for now.
+  const miles = useMilestones(!!me && adminLogin === false)
+  const celebrate = !!bdays?.length || !!miles?.length
   /** HR, IT and Marketing post to Cyrix Digest, from a tile here rather than a KPI tab (the user, 2 Nov). */
   const [digestDesk, setDigestDesk] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -548,9 +552,9 @@ function Portal() {
         {/* The Digest bar and the Rank 1s bar on one row, ranking first (the user, 10 Nov: "2 rows in bad, but need both", "first ranking then digest"). */}
         {/* Both bars together, once the Rank 1s are known, so neither arrives first and pushes the other (the user, 11 Nov). */}
         {me && adminLogin === false && rankOnes !== null && (
-          <div className={bdays?.length ? 'home-bars has-bday' : 'home-bars'}>
+          <div className={celebrate ? 'home-bars has-bday' : 'home-bars'}>
             {!!rankOnes?.length && <Leaders ones={rankOnes} me={me} />}
-            {!!bdays?.length && <Birthdays list={bdays} onWished={id => setBdays(l => l?.map(b => (b.id === id ? { ...b, wished: true } : b)) ?? l)} />}
+            {celebrate && <Birthdays list={bdays ?? []} miles={miles ?? []} onWished={id => setBdays(l => l?.map(b => (b.id === id ? { ...b, wished: true } : b)) ?? l)} />}
             <DigestTeaser />
           </div>
         )}

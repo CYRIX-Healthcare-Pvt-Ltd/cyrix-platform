@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Cake, Check, ChevronRight, PartyPopper, X } from 'lucide-react'
+import { Award, Cake, Check, ChevronRight, Image as ImageIcon, PartyPopper, Sparkles, X } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { useBackCloses } from './Digest'
+import { BDAY_ADDONS, CardDialog, HideToggle, WishComposer, useNotes, type Milestone } from './BirthdayAddons'
+import type { CardKind } from './bdayCard'
 import './birthday.css'
 
 /*
@@ -73,7 +75,7 @@ export function BirthdaySky({ gold }: { gold: boolean }) {
   )
 }
 
-export default function Birthdays({ list, onWished }: { list: Bday[]; onWished: (id: string) => void }) {
+export default function Birthdays({ list, miles = [], onWished }: { list: Bday[]; miles?: Milestone[]; onWished: (id: string) => void }) {
   const [open, setOpen] = useState(false)
   useBackCloses(open, () => setOpen(false))
   const mine = list.find(x => x.me)
@@ -81,24 +83,31 @@ export default function Birthdays({ list, onWished }: { list: Bday[]; onWished: 
   const close = others.filter(x => x.close)
   // Mine first on the bar: my own people, then my cost centre, then the rest.
   const shown = [...close, ...others.filter(x => !x.close && x.same_cc), ...others.filter(x => !x.close && !x.same_cc)]
+  // Work anniversaries and new joiners join the bar on a day with none of their own (0353, test builds).
+  const milesShown = [...miles.filter(m => m.close), ...miles.filter(m => !m.close)]
   const line = mine
     ? `Happy birthday · ${mine.wishes ?? 0} ${mine.wishes === 1 ? 'wish' : 'wishes'}`
+    : shown.length === 0 && milesShown.length
+      ? milesShown.length === 1 ? `${first(milesShown[0]!.full_name)} · ${milesShown[0]!.kind === 'joiner' ? 'new joiner' : 'work anniversary'}` : `${milesShown.length} celebrations today`
     : shown.length <= 2 ? `${shown.map(x => first(x.full_name)).join(', ')} · birthday today` : `${shown.length} birthdays today`
   return (
     <>
       <button type="button" className="bd-bar" onClick={() => setOpen(true)} aria-label={line}>
         <span className="bd-tag"><Cake size={16} /><span className="bd-tag-words">Today</span></span>
-        <span className="bd-faces">{(mine ? [mine] : shown).slice(0, 3).map(x => <Face key={x.id} p={x} size={24} />)}</span>
+        <span className="bd-faces">{(mine ? [mine] : shown.length ? shown : milesShown).slice(0, 3).map(x => <Face key={x.id} p={x} size={24} />)}</span>
         <span className="bd-line">{line}</span>
         <ChevronRight size={16} className="bd-go" />
         {close.length > 0 && <span className="bd-count">{close.length}</span>}
       </button>
-      {open && <Sheet list={list} mine={mine} onClose={() => setOpen(false)} onWished={onWished} />}
+      {open && <Sheet list={list} miles={milesShown} mine={mine} onClose={() => setOpen(false)} onWished={onWished} />}
     </>
   )
 }
 
-function Sheet({ list, mine, onClose, onWished }: { list: Bday[]; mine?: Bday; onClose: () => void; onWished: (id: string) => void }) {
+function Sheet({ list, miles, mine, onClose, onWished }: { list: Bday[]; miles: Milestone[]; mine?: Bday; onClose: () => void; onWished: (id: string) => void }) {
+  const notes = useNotes(!!mine)
+  const [card, setCard] = useState<{ p: Bday | Milestone; kind: CardKind; years: number } | null>(null)
+  const openCard = (p: Bday | Milestone, kind: CardKind, years = 0) => setCard({ p, kind, years })
   const others = list.filter(x => !x.me)
   const groups = [
     { title: 'Your team', rows: others.filter(x => x.close) },
@@ -115,7 +124,7 @@ function Sheet({ list, mine, onClose, onWished }: { list: Bday[]; mine?: Bday; o
     const html = document.documentElement, body = document.body
     const was = [html.style.overflow, body.style.overflow]
     html.style.overflow = 'hidden'; body.style.overflow = 'hidden'
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.bdc-shade')) onClose() }
     document.addEventListener('keydown', esc)
     return () => { html.style.overflow = was[0]; body.style.overflow = was[1]; document.removeEventListener('keydown', esc) }
   }, [onClose])
@@ -134,8 +143,8 @@ function Sheet({ list, mine, onClose, onWished }: { list: Bday[]; mine?: Bday; o
           ))}</span>
           <span className="bd-head-balloon b1" aria-hidden /><span className="bd-head-balloon b2" aria-hidden /><span className="bd-head-balloon b3" aria-hidden />
           <span className="bd-head-cake" aria-hidden><Cake size={34} strokeWidth={1.8} /></span>
-          <h2>{mine ? `Happy birthday, ${first(mine.full_name)}` : 'Birthdays today'}</h2>
-          <span className="bd-head-sub">{day} · {list.length === 1 ? '1 person' : `${list.length} people`}</span>
+          <h2>{mine ? `Happy birthday, ${first(mine.full_name)}` : miles.length ? 'Celebrations today' : 'Birthdays today'}</h2>
+          <span className="bd-head-sub">{day} · {list.length + miles.length === 1 ? '1 person' : `${list.length + miles.length} people`}</span>
           <button type="button" className="leaders-close bd-close" onClick={onClose} title="Close"><X size={18} /><span className="sr">Close</span></button>
         </div>
         <div className="bd-list">
@@ -160,26 +169,55 @@ function Sheet({ list, mine, onClose, onWished }: { list: Bday[]; mine?: Bday; o
                   <span className="bd-text"><b>{w.full_name}</b><span>{w.designation ?? w.ecode} · {new Date(w.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}</span></span>
                 </div>
               ))}
+              {!!notes?.length && (
+                <div className="bd-notes">
+                  {notes.map(n => (
+                    <div key={n.ecode} className="bd-note"><Face p={n} size={30} /><p><b>{first(n.full_name)}</b>{n.message}</p></div>
+                  ))}
+                </div>
+              )}
+              {BDAY_ADDONS && <button type="button" className="bd-card-btn mine" onClick={() => openCard(mine, 'birthday')}><ImageIcon size={14} /> My birthday card</button>}
             </section>
           )}
           {groups.map(g => (
             <section key={g.title}>
               {(groups.length > 1 || mine) && <h3>{g.title}</h3>}
-              {g.rows.map(x => <Row key={x.id} x={x} onWished={onWished} />)}
+              {g.rows.map(x => <Row key={x.id} x={x} onWished={onWished} onCard={() => openCard(x, 'birthday')} />)}
             </section>
           ))}
+          {[{ title: 'Work anniversaries', kind: 'anniversary' as const, Icon: Award }, { title: 'New joiners', kind: 'joiner' as const, Icon: Sparkles }].map(({ title, kind, Icon }) => {
+            const rows = miles.filter(m => m.kind === kind)
+            return !!rows.length && (
+              <section key={kind}>
+                <h3><Icon size={14} aria-hidden /> {title}</h3>
+                {rows.map(m => (
+                  <div key={m.id} className="bd-row">
+                    <span className="bd-ring"><Face p={m} size={38} /></span>
+                    <span className="bd-text"><b>{m.me ? 'You' : m.full_name}</b>
+                      <span>{kind === 'anniversary' ? `${m.years} ${m.years === 1 ? 'year' : 'years'} at Cyrix` : 'Joined in the last two weeks'}{m.designation ? ` · ${m.designation}` : ''}</span></span>
+                    <button type="button" className="bd-card-btn" onClick={() => openCard(m, kind, m.years)}><ImageIcon size={14} /> Card</button>
+                  </div>
+                ))}
+              </section>
+            )
+          })}
+          {BDAY_ADDONS && <HideToggle />}
         </div>
       </div>
+      {card && <CardDialog p={card.p} id={card.p.id} kind={card.kind} years={card.years} onClose={() => setCard(null)} />}
     </div>,
     document.body,
   )
 }
 
-function Row({ x, onWished }: { x: Bday; onWished: (id: string) => void }) {
+function Row({ x, onWished, onCard }: { x: Bday; onWished: (id: string) => void; onCard: () => void }) {
+  const [writing, setWriting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [burst, setBurst] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const wish = async () => {
+    // Test builds: the wish opens a few words first (0353); sending lands back here through onSent.
+    if (BDAY_ADDONS) { setWriting(w => !w); return }
     if (x.wished || busy) return
     setBusy(true); setErr(null); setBurst(true)
     const { error } = await supabase.rpc('birthday_wish', { p_to: x.id })
@@ -188,17 +226,26 @@ function Row({ x, onWished }: { x: Bday; onWished: (id: string) => void }) {
     if (error) { setErr('Could not send. Try again.'); return }
     onWished(x.id)
   }
+  const sent = () => {
+    setWriting(false); setBurst(true); window.setTimeout(() => setBurst(false), 800)
+    onWished(x.id)
+  }
   return (
-    <div className="bd-row">
+    <>
+    <div className={writing ? 'bd-row writing' : 'bd-row'}>
       <span className="bd-ring"><Face p={x} size={38} /></span>
       <span className="bd-text"><b>{x.full_name}</b><span>{[x.designation, x.function_name].filter(Boolean).join(' · ')}</span>
         {err && <em className="bd-err">{err}</em>}</span>
-      <button type="button" className={x.wished ? 'bd-wish done' : 'bd-wish'} onClick={() => void wish()} disabled={busy}>
+      {BDAY_ADDONS && <button type="button" className="bd-card-btn icon" onClick={onCard} title="Birthday card to share"><ImageIcon size={15} /><span className="sr">Card</span></button>}
+      <button type="button" className={x.wished ? 'bd-wish done' : 'bd-wish'} onClick={() => void wish()} disabled={busy}
+        title={BDAY_ADDONS && x.wished ? 'Add a message' : undefined} style={BDAY_ADDONS && x.wished ? { cursor: 'pointer' } : undefined}>
         {x.wished ? <><Check size={14} /> Wished</> : <><PartyPopper size={14} /> Wish</>}
         {burst && <span className="bd-burst" aria-hidden>{Array.from({ length: 14 }, (_, k) => (
           <i key={k} style={{ ['--a' as string]: `${k * (360 / 14)}deg`, background: KONFETTI[k % KONFETTI.length] }} />
         ))}</span>}
       </button>
     </div>
+    {writing && <WishComposer to={x.id} first={first(x.full_name)} already={x.wished} onSent={sent} onCancel={() => setWriting(false)} />}
+    </>
   )
 }
