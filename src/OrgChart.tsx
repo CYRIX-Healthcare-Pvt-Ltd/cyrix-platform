@@ -164,6 +164,12 @@ export default function OrgChart() {
   const [dept, setDept] = useState('')
   const [place, setPlace] = useState('')
   const [checking, setChecking] = useState(false)
+  // The span-of-control limit the Data check flags against. Joy's rule is 10 direct reports (the user, 15 Dec);
+  // the picker lets HR look at the worst cases first. Remembered on this device.
+  const [limit, setLimit] = useState<number>(() => {
+    try { const v = Number(local.getItem(LIMIT_KEY)); return SPANS.includes(v) ? v : SPAN_RULE } catch { return SPAN_RULE }
+  })
+  const pickLimit = (v: number) => { setLimit(v); try { local.setItem(LIMIT_KEY, String(v)) } catch { /* fine */ } }
   const choices = useMemo(() => {
     const d = new Set<string>(), l = new Set<string>()
     for (const p of org?.people ?? []) { if (p.department) d.add(p.department); if (p.location) l.add(p.location) }
@@ -174,7 +180,7 @@ export default function OrgChart() {
     return org.people.filter(p => (!dept || p.department === dept) && (!place || p.location === place))
       .sort((a, b) => b.total - a.total || a.full_name.localeCompare(b.full_name))
   }, [org, dept, place])
-  const checks = useMemo(() => (org && viewer.canCheck ? dataChecks(org.people) : null), [org, viewer.canCheck])
+  const checks = useMemo(() => (org && viewer.canCheck ? dataChecks(org.people, limit) : null), [org, viewer.canCheck, limit])
   const listing = checking && checks ? null : filtered
   const jump = (p: Person) => { setDept(''); setPlace(''); setChecking(false); go(p.ecode.toUpperCase()) }
   const shown = useMemo(() => {
@@ -245,15 +251,26 @@ export default function OrgChart() {
         {org && checking && checks && (
           <div className="org-lists">
             <p className="org-list-lead">Records HR may want to fix. They change here as soon as the employee rows are corrected.</p>
-            {checks.filter(c => c.people.length > 0).map(c => (
+            {checks.filter(c => c.people.length > 0 || c.key === 'big').map(c => (
               <section className="org-team" key={c.key}>
-                <h2 className="org-team-head">{c.title}<span>{c.people.length}</span></h2>
+                <h2 className="org-team-head">
+                  {c.key === 'big' ? (
+                    <>More than
+                      <select className="org-limit" value={limit} onChange={e => pickLimit(Number(e.target.value))} aria-label="Direct reports limit">
+                        {SPANS.map(n => <option key={n} value={n}>{n}{n === SPAN_RULE ? ' (rule)' : ''}</option>)}
+                      </select>
+                      direct reports</>
+                  ) : c.title}
+                  <span>{c.people.length}</span>
+                </h2>
                 <p className="org-list-why">{c.why}</p>
-                <div className="org-grid">{c.people.map(p => <Card key={p.id} p={p} src={faces[p.id]} jump onTeam={() => jump(p)} />)}</div>
+                {c.people.length === 0
+                  ? <p className="org-note org-note-small">No manager is over {limit}.</p>
+                  : <div className="org-grid">{c.people.map(p => <Card key={p.id} p={p} src={faces[p.id]} jump onTeam={() => jump(p)} />)}</div>}
               </section>
             ))}
-            {checks.some(c => c.people.length === 0) && (
-              <p className="org-list-lead">All clear: {checks.filter(c => c.people.length === 0).map(c => c.title.toLowerCase()).join(', ')}.</p>
+            {checks.some(c => c.people.length === 0 && c.key !== 'big') && (
+              <p className="org-list-lead">All clear: {checks.filter(c => c.people.length === 0 && c.key !== 'big').map(c => c.title.toLowerCase()).join(', ')}.</p>
             )}
           </div>
         )}
@@ -484,15 +501,19 @@ function useViewer() {
   return v
 }
 
-const BIG_TEAM = 25
-function dataChecks(people: Person[]) {
+const SPAN_RULE = 10 // Joy: a manager should have at most 10 direct reports
+const SPANS = [10, 15, 20, 25]
+const LIMIT_KEY = 'cyra.org.spanLimit'
+function dataChecks(people: Person[], limit: number) {
   const byName = (a: Person, b: Person) => a.full_name.localeCompare(b.full_name)
   const blank = (v: string | null) => !v || !v.trim()
   return [
     { key: 'nomgr', title: 'No reporting manager', why: 'At the top of the chart but not a director, so the manager is missing or is no longer active.',
       people: people.filter(p => !p.parent && !/director/i.test(p.designation ?? '')).sort(byName) },
-    { key: 'big', title: `More than ${BIG_TEAM} direct reports`, why: 'Worth a look: often a level of managers is missing in the records.',
-      people: people.filter(p => p.kids.length > BIG_TEAM).sort((a, b) => b.kids.length - a.kids.length) },
+    { key: 'big', title: `More than ${limit} direct reports`,
+      why: limit === SPAN_RULE ? 'The rule is at most 10 direct reports. Over it, either the team needs another lead or a level of managers is missing in the records.'
+        : `Showing only the managers over ${limit}; the rule is ${SPAN_RULE}.`,
+      people: people.filter(p => p.kids.length > limit).sort((a, b) => b.kids.length - a.kids.length) },
     { key: 'desig', title: 'No designation', why: 'The card shows a dash where the role should be.', people: people.filter(p => blank(p.designation)).sort(byName) },
     { key: 'dept', title: 'No department', why: 'Left out of the department filter.', people: people.filter(p => blank(p.department)).sort(byName) },
     { key: 'loc', title: 'No location', why: 'Left out of the location filter.', people: people.filter(p => blank(p.location)).sort(byName) },

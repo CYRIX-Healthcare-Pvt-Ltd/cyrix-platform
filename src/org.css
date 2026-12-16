@@ -175,3 +175,8 @@
 @media (prefers-reduced-motion: reduce) { .org-card { animation: none; } }
 
 .org-foot-note { font-size: 0.72rem; color: var(--ink-500); }
+.org-limit {
+  margin: 0 0.1rem; padding: 0.1rem 0.4rem; border: 1px solid var(--ink-200); border-radius: 999px;
+  background: var(--white); color: var(--ink-900); font: inherit; font-weight: 600; cursor: pointer;
+}
+.org-limit:hover { border-color: var(--teal); }
