@@ -20,7 +20,7 @@ rewrites in this repository's `vercel.json`.
 |---|---|---|---|---|---|---|
 | [cyrix-platform](https://github.com/CYRIX-Healthcare-Pvt-Ltd/cyrix-platform) | The portal: sign-in, module tiles, Cyrix Digest, Rank 1s, device check, maintenance screen, and the Ops page (`/ops`) | `app.cyrix.in/` | Vercel (functions in Mumbai) | Shared | Kevin | Live |
 | [Cyrix-KPI](https://github.com/CYRIX-Healthcare-Pvt-Ltd/Cyrix-KPI) | Monthly KPI and appraisal scoring; also the shared admin console (SW Admin) and **the migrations for the shared database** | `/kpi/` | Vercel `cyrix-kpi` | Shared (owns its migrations) | Kevin | Live |
-| [Cyrix-Spare-Mapping](https://github.com/CYRIX-Healthcare-Pvt-Ltd/Cyrix-Spare-Mapping) | Spare / equipment barcode tagging and mapping to the Cyrix item master | `/spare/` | Vercel `cyrix-spare-mapping` | Shared | Kevin | Live |
+| [Cyrix-Spare-Mapping](https://github.com/CYRIX-Healthcare-Pvt-Ltd/Cyrix-Spare-Mapping) | Spare / equipment barcode tagging and mapping to the Cyrix item master | was `/spare/` | was Vercel `cyrix-spare-mapping` | Removed from the shared database (KPI 0344) | Kevin | Retired 14 Dec 2026: taken out of the portal, Vercel and the database (nobody used it); code kept on GitHub |
 | [Cyrix-Bemmp-Dashboard](https://github.com/CYRIX-Healthcare-Pvt-Ltd/Cyrix-Bemmp-Dashboard) | BEMMP service-ticket analytics, penalty and the daily ticket tracker | `/bemmp/` | Vercel `cyrix-bemmp-dashboard` (also Docker, GitHub Pages) | Shared (meeting notes, accounts); ticket data is files | Kevin | Live |
 | [Cyrix-Revive-Lab](https://github.com/CYRIX-Healthcare-Pvt-Ltd/Cyrix-Revive-Lab) | Repair tracking for defective spares through a Revive Lab | `/revive/` | Vercel `cyrix-revive-lab` | Shared, `revive_*` | Kevin | Live |
 | [Cyrix-Travel](https://github.com/CYRIX-Healthcare-Pvt-Ltd/Cyrix-Travel) | Field engineers' travel, ride by ride, and the expense claim | `/travel/` | Vercel `cyrix-travel` | Shared, `te_*` (older `travel_*` unread) | Kevin | Live |
@@ -57,7 +57,7 @@ Ctrl+K switcher) since 5 Dec 2026; see [NAV-KIT.md](NAV-KIT.md).
 
 | Project ref | Used by | Region |
 |---|---|---|
-| `ejtylrqwvxatbrifksbb` (`cyrix-mumbai`) | Portal, KPI, Spare, BEMMP, Revive Lab, Travel, Task, Workplace, Projects; Pulse and CYRA verify its sessions | Mumbai |
+| `ejtylrqwvxatbrifksbb` (`cyrix-mumbai`) | Portal, KPI, BEMMP, Revive Lab, Travel, Task, Workplace, Projects; Pulse and CYRA verify its sessions | Mumbai |
 | `hpsbecwbegwzsqmytqti` (`CYRA INDIA`) | CYRA V1 and V2 | Mumbai |
 | `emuvmihfbnndhbpsndvc` (`Cyrix Team Member KPI`) | The shared project until 21 Nov 2026. Still running; older docs and some code defaults still name it | Tokyo |
 

@@ -18,7 +18,7 @@ run the platform see every app's health, deploys, errors and cost.
 
 | | |
 |---|---|
-| Served at | `https://app.cyrix.in/` (modules one level down: `/kpi`, `/spare`, `/bemmp`, `/revive`, `/travel`, `/tasks`, `/workplace`, `/projects`, `/cyra`, `/pulse`; `/inventory` redirects to `/workplace`). The portal's own pages: `/`, `/ops`, the hidden `/org` (org chart) and `/credits`, `/expert` (Expert Link), `/speak-up` and `/ombuds` (Speak Up). `/purchase/` goes to the Procurement Hub (Cyrix PI) server |
+| Served at | `https://app.cyrix.in/` (modules one level down: `/kpi`, `/bemmp`, `/revive`, `/travel`, `/tasks`, `/workplace`, `/projects`, `/cyra`, `/pulse`; `/inventory` redirects to `/workplace`). The portal's own pages: `/`, `/ops`, the hidden `/org` (org chart) and `/credits`, `/expert` (Expert Link), `/speak-up` and `/ombuds` (Speak Up), `/meet` (Cyrix Meet, test logins only). `/spare` was taken out on 14 Dec 2026. `/purchase/` goes to the Procurement Hub (Cyrix PI) server |
 | Stack | React 18, TypeScript, Vite 5, plain CSS, `@supabase/supabase-js`, installable PWA with web push |
 | Database | Shared Supabase project `cyrix-mumbai` (`ejtylrqwvxatbrifksbb`, Mumbai; moved from the Tokyo project on 21 Nov 2026); this repo has no migrations of its own |
 | Sign-in | Employee code → `<ecode>@cyrix.local` + password (Supabase Auth). The session is read by every module on the same origin |
@@ -35,7 +35,7 @@ npm run dev                  # http://localhost:5174
 ```
 
 The dev server proxies `/kpi`, `/spare` and `/bemmp` to those modules' own dev
-servers (ports 5173, 5175, 5176; see `vite.config.ts`), so clicking a tile
+servers (ports 5173, 5175, 5176; see `vite.config.ts`; `/spare` is no longer served on app.cyrix.in), so clicking a tile
 works locally when that module is also running. A module that is not running
 fails to proxy instead of falling back to the portal.
 
@@ -175,6 +175,15 @@ There are no tests in this repository.
   Design: `docs/superpowers/specs/2026-12-12-speak-up-ombudsperson-design.md`.
 - **Errors from localhost and the office network are not sent to Ops** (the
   same rule in every app's error reporting), so testing raises no alerts.
+- **Digest Upload** (KPI 0345–0347, live for every desk since 14 Dec 2026): a
+  post can ask each person for a file; the Upload card shows the chosen file
+  first (Change or Send), View opens it in the in-app viewer, and the desk sees
+  who has uploaded, reminds or mails the rest and downloads one ZIP.
+- **Cyrix Meet** at `/meet` (`src/Meet.tsx`, since 15 Dec 2026, a demo for the
+  test logins in `src/meetTest.ts`): one-to-one voice and video calls in the
+  browser (WebRTC), rung through Supabase Realtime, with an incoming-call bar;
+  on 4G the call goes through a relay whose login comes from KPI's `push`
+  action `meet_ice`.
 - **Videos** for Digest posts and how-tos are kept in `public/videos` and linked
   as `app.cyrix.in/videos/...` (KPI 0316–0317).
 - **Storage the browser refuses never crashes the app**: `src/lib/safeStorage.ts`
@@ -191,7 +200,8 @@ There are no tests in this repository.
 | `src/SpeakUp.tsx`, `src/Ombuds.tsx`, `api/speak-up.js`, `src/lib/speakup/` | Speak Up and the ombudsperson's inbox |
 | `src/CyraMark.tsx`, `src/Switcher.tsx`, `src/OpsNav.tsx` | The shared Cyra frame: mark, Ctrl+K switcher, Ops side menu |
 | `src/lib/maintenance.ts`, `api/maintenance.js` | The maintenance screen |
-| `src/Digest.tsx` | Cyrix Digest feed and post view |
+| `src/Digest.tsx` | Cyrix Digest feed and post view, Upload card |
+| `src/Meet.tsx`, `src/meetTest.ts` | Cyrix Meet calls and who may try them |
 | `src/DeviceGate.tsx`, `src/lib/session.ts` | Already signed in elsewhere |
 | `src/ForgotPassword.tsx`, `src/lib/passwordOtp.ts` | Password reset by emailed code |
 | `src/lib/push.ts`, `public/push-sw.js`, `src/NotifyCard.tsx` | Web push |
