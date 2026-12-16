@@ -674,7 +674,8 @@ function UploadBox({ p, first }: { p: Post; first?: ReactNode }) {
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f) }} />
       {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {properName(mine.file_name ?? '')}</p>}
       <div className="digest-upload-row">
-        {first}
+        {/* Sent already: the blank form is no use to them, so only View and Replace (the user, 16 Dec). */}
+        {!mine?.path && first}
         {/* The sent file, to look at again (the user, 16 Dec: "need view option"). */}
         {mine?.path && (
           <button type="button" className="digest-upload-again" onClick={() => void view()}>
