@@ -1,11 +1,12 @@
 import { local } from './lib/storage'
 import Md, { plain } from './Md'
 import FileView from './FileView'
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Heart, MessageCircle, Megaphone, Newspaper, Send, Trash2, Video, X, MapPin, Clock, ChevronRight, BarChart3, Check,
   TriangleAlert, Pin, Briefcase, CalendarClock, ClipboardList, Pencil, PlayCircle, Play, FileText, Trophy, EyeOff, Timer,
   AlarmClock, Pause, RotateCcw, FileUp, Loader2,
+  Eye, Download,
 } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { supabase } from './lib/supabase'
@@ -602,7 +603,19 @@ function FormCard({ p, onOpen }: { p: Post; onOpen: (p: Post) => void }) {
 type MyUpload = { path: string | null; file_name: string | null; uploaded_at: string | null; closes_at: string | null }
 const UPLOAD_TYPES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
-function UploadBox({ p }: { p: Post }) {
+/** A file name in capitals reads as shouting: shown in proper case, codes like E1427 kept (the user, 16 Dec). */
+const properName = (name: string): string => {
+  const dot = name.lastIndexOf('.')
+  const stem = dot > 0 ? name.slice(0, dot) : name
+  const ext = dot > 0 ? name.slice(dot).toLowerCase() : ''
+  if (stem !== stem.toUpperCase()) return stem + ext
+  return stem.toLowerCase().replace(/[a-z0-9]+/g, w => (/\d/.test(w) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))) + ext
+}
+/** A public storage link that saves the file under its own name instead of opening it. */
+const asDownload = (url: string, name: string | null | undefined) =>
+  name ? `${url}${url.includes('?') ? '&' : '?'}download=${encodeURIComponent(name)}` : url
+
+function UploadBox({ p, first }: { p: Post; first?: ReactNode }) {
   const [mine, setMine] = useState<MyUpload | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -645,17 +658,38 @@ function UploadBox({ p }: { p: Post }) {
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
 
+  // The sent file in the app's own viewer, a pop-up over the page (the user, 16 Dec).
+  const [seeing, setSeeing] = useState<string | null>(null)
+  const view = async () => {
+    if (!mine?.path) return
+    setErr(null)
+    const { data, error } = await supabase.storage.from('digest-files').createSignedUrl(mine.path, 600)
+    if (error || !data?.signedUrl) { setErr('The file could not be opened. Try again.'); return }
+    setSeeing(data.signedUrl)
+  }
+
   return (
     <div className="digest-upload">
       <input ref={pick} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(f) }} />
-      {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {mine.file_name}</p>}
-      {closed
-        ? <p className="digest-poll-meta">This upload has closed.</p>
-        : <button type="button" className={mine?.path ? 'digest-upload-again' : 'digest-vote digest-form-go'} disabled={busy || !mine} onClick={() => { if (!preview) pick.current?.click() }}>
-            {busy ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} {busy ? 'Uploading' : mine?.path ? 'Replace' : 'Upload my file'}
-          </button>}
+      {mine?.path && <p className="digest-form-sent"><Check size={15} /> Uploaded {mine.uploaded_at ? closesOn(mine.uploaded_at) : ''} · {properName(mine.file_name ?? '')}</p>}
+      <div className="digest-upload-row">
+        {first}
+        {/* The sent file, to look at again (the user, 16 Dec: "need view option"). */}
+        {mine?.path && (
+          <button type="button" className="digest-upload-again" onClick={() => void view()}>
+            <Eye size={15} /> View
+          </button>
+        )}
+        {closed
+          ? <p className="digest-poll-meta">This upload has closed.</p>
+          : <button type="button" className={mine?.path ? 'digest-upload-again' : 'digest-vote digest-form-go'} disabled={busy || !mine} onClick={() => { if (!preview) pick.current?.click() }}>
+              {busy ? <Loader2 size={15} className="spin" /> : <FileUp size={15} />} {busy ? 'Uploading' : mine?.path ? 'Replace' : 'Upload my file'}
+            </button>}
+      </div>
       {err && !chosen && <p className="digest-upload-err" role="alert">{err}</p>}
+      {seeing && mine?.file_name && createPortal(
+        <FileView url={seeing} name={properName(mine.file_name)} onClose={() => setSeeing(null)} />, document.body)}
       {chosen && createPortal(
         <div className="digest-quiz-ask-shade" style={tint(p.color)} onClick={e => { if (e.target === e.currentTarget && !busy) setChosen(null) }}>
           <div className="digest-quiz-ask digest-upload-ask" role="alertdialog" aria-modal="true" aria-label="Send this file?">
@@ -689,7 +723,14 @@ function UploadCard({ p, onOpen }: { p: Post; onOpen: (p: Post) => void }) {
         <button type="button" className="digest-pollcard-q" onClick={() => onOpen(p)}>{p.title}</button>
       </div>
       <div className="digest-pollcard-body">
-        <UploadBox p={p} />
+        {/* Two lines of the description, as on a news card; a press opens the whole post (the user, 16 Dec). */}
+        {p.body && <button type="button" className="digest-upload-desc" onClick={() => onOpen(p)}>{plain(p.body)}</button>}
+        {/* The form to fill, downloaded from the card, beside Upload in one row (the user, 16 Dec). */}
+        <UploadBox p={p} first={p.pdf_url && (
+          <a className="digest-upload-again digest-upload-get" href={asDownload(p.pdf_url, p.pdf_name)} download={p.pdf_name ?? true}>
+            <Download size={15} /> Download form
+          </a>
+        )} />
         <div className="digest-news-foot">
           <button type="button" className="digest-like" onClick={() => onOpen(p)}><MessageCircle size={16} /> {p.comments}</button>
           <span className="digest-ago">{ago(p.created_at)}</span>
