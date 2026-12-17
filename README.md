@@ -160,6 +160,14 @@ There are no tests in this repository.
 - **Hidden pages**: five taps on the Cyra mark open the org chart at `/org`
   (`src/OrgChart.tsx`, KPI 0321–0323); holding the mark for two seconds opens
   `/credits` (`src/credits/`), the people behind Cyra, for all signed-in staff.
+- **Portal bell** in the top bar (`src/PortalBell.tsx`, KPI 0354, 17 Dec 2026):
+  common messages only (posts sent to `/`, new modules, birthday wishes); a
+  module's own messages stay in that module.
+- **Birthday add-ons** (`src/BirthdayAddons.tsx`, `src/bdayCard.ts`, KPI 0353):
+  a WhatsApp share card, written wishes, Hide my birthday, work anniversaries
+  and new joiners. Preview builds only until 0353 is applied.
+- **Back to a list lands where you were** (`src/lib/keepListPlace.ts`, the
+  same file in every app since 17 Dec 2026).
 - **Birthdays** on the home page (KPI 0338–0342, live for everybody since 12 Dec
   2026): a bar between Rank 1s and Digest (a cake pill on a phone), a pop-up of
   today's birthdays with Wish, and your own birthday in red (`src/Birthdays.tsx`).
