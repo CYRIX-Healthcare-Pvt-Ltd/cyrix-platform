@@ -165,7 +165,7 @@ There are no tests in this repository.
   module's own messages stay in that module.
 - **Birthday add-ons** (`src/BirthdayAddons.tsx`, `src/bdayCard.ts`, KPI 0353):
   a WhatsApp share card, written wishes, Hide my birthday, work anniversaries
-  and new joiners. Preview builds only until 0353 is applied.
+  and new joiners. Live for everybody since 16 Dec 2026.
 - **Back to a list lands where you were** (`src/lib/keepListPlace.ts`, the
   same file in every app since 17 Dec 2026).
 - **Birthdays** on the home page (KPI 0338–0342, live for everybody since 12 Dec
