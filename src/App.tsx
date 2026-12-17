@@ -8,6 +8,7 @@ import PhotoNudge from './PhotoNudge'
 import ThemeToggle from './ThemeToggle'
 import InstallButton from './InstallButton'
 import NotifyCard from './NotifyCard'
+import PortalBell from './PortalBell'
 import Digest, { DigestTeaser } from './Digest'
 import { RankOneChip, RankOneDust, useRankOne } from './RankOne'
 import Leaders, { useRankOnes } from './Leaders'
@@ -513,6 +514,7 @@ function Portal() {
             phone where the mark and the controls already fill the bar. */}
         <GoToButton onOpen={() => setSwitcher(true)} />
         {speakUpIconVisible(me?.ecode) && <SpeakUpButton />}
+        {me && <PortalBell />}
         {me && <ProfileCard name={me.full_name} avatar={me.avatar} onAvatar={avatar => setMe(m => (m ? { ...m, avatar } : m))} />}
         <ThemeToggle />
         <InstallButton />
