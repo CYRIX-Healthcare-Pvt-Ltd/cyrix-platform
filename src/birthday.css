@@ -154,7 +154,8 @@
   padding: 0.55rem 0.7rem; font: inherit; font-size: 0.88rem; background: var(--white); color: var(--ink-950); }
 .bdw textarea:focus { outline: 2px solid color-mix(in srgb, #e24b4a 50%, transparent); border-color: transparent; }
 .bdw-foot { display: flex; align-items: center; gap: 0.5rem; }
-.bdw-count { margin-right: auto; font-size: 0.72rem; color: var(--ink-400); }
+/* No 0/280 count (the user, 17 Dec): Cancel and Send at the right. */
+.bdw-foot { justify-content: flex-end; }
 .bdw-cancel { border: 0; background: none; color: var(--ink-500); font: inherit; font-size: 0.85rem; cursor: pointer; padding: 0 0.4rem; }
 .bdw-send:disabled { opacity: 0.5; cursor: default; }
 .bdh { display: flex; gap: 0.55rem; align-items: flex-start; margin: 1.1rem 0 0.3rem; padding-top: 0.9rem; border-top: 1px solid var(--ink-100);

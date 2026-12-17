@@ -110,7 +110,6 @@ export function WishComposer({ to, first, already, onSent, onCancel }: {
       </div>
       <textarea value={text} maxLength={280} rows={2} placeholder={`A few words for ${first} (optional)`} onChange={e => setText(e.target.value)} />
       <div className="bdw-foot">
-        <span className="bdw-count">{text.length}/280</span>
         <button type="button" className="bdw-cancel" onClick={onCancel}>Cancel</button>
         <button type="button" className="bd-wish bdw-send" onClick={() => void send()} disabled={busy || (already && !text.trim())}>
           <Send size={14} /> {already ? 'Add message' : 'Send wish'}
