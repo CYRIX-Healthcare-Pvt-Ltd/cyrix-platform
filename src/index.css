@@ -1171,3 +1171,11 @@ body {
 .pbell-side i { display: block; margin-top: 6px; width: 8px; height: 8px; border-radius: 999px; background: var(--red-600); }
 .pbell-side button { padding: 0; border: 0; background: none; color: var(--ink-300); cursor: pointer; }
 .pbell-side button:hover { color: var(--ink-700); }
+
+/* No data or Wi-Fi (Offline.tsx; the user, 19 Dec). */
+.offline-bar { display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.4rem 1rem; background: var(--ink-200); color: var(--ink-700); font-size: 0.75rem; font-weight: 600; }
+.offline-bar.back { width: 100%; border: 0; cursor: pointer; background: #059669; color: #fff; font-family: inherit; }
+.tile.tile-off { opacity: 0.45; cursor: default; }
+.tile.tile-off:hover { border-color: var(--ink-200); transform: none; }
+.tile.tile-off .tile-icon { background: var(--ink-500); }
+.offline-note { position: fixed; left: 1rem; right: 1rem; bottom: 1.25rem; z-index: 50; margin: 0 auto; max-width: 26rem; padding: 0.6rem 0.9rem; border-radius: 10px; background: var(--ink-900); color: var(--ink-50); font-size: 0.8rem; text-align: center; }

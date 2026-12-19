@@ -31,6 +31,8 @@ import { useTileLayout, type SavedLayout } from './lib/tileLayout'
 import { warmModule, warmWhenIdle } from './lib/warm'
 import { speakUpEnabled, speakUpIconVisible } from './lib/speakup/gate'
 import SpeakUpButton from './SpeakUpButton'
+import OfflinePortal from './Offline'
+import { offlineWorker, rememberMe, savedMe, useOnline } from './lib/offline'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
 const OrgChart = lazy(() => import('./OrgChart'))
 const ExpertLink = lazy(() => import('./ExpertLink'))
@@ -86,6 +88,9 @@ async function openCyra() {
 const ARRIVED = 'cyrix.portal.arrived'
 
 export default function App() {
+  const online = useOnline()
+  const [offlineView, setOfflineView] = useState(() => (navigator.onLine === false ? savedMe() : null))
+  useEffect(() => { if (!online) setOfflineView(v => v ?? savedMe()) }, [online])
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
 
@@ -162,6 +167,10 @@ export default function App() {
   const booting = !ombudsPage && (!ready || (!!session && !device) || (toCyra && device?.state === 'ok'))
   useEffect(() => { if (!booting) window.cyraSplash?.done() }, [booting])
 
+  // No data or Wi-Fi: the portal as the last online visit left it, only Travel open (the user, 19 Dec; test logins).
+  // Once shown it stays until Refresh is pressed: the sign-in read offline is not one to go back to.
+  const offlineMe = !ombudsPage ? offlineView : null
+  if (offlineMe) return <OfflinePortal me={offlineMe} icons={ICONS} />
   if (ombudsPage) return <Suspense fallback={<Splash />}><Ombuds /></Suspense>
   if (!ready) return <Splash />
   if (!session) return <SignIn />
@@ -459,6 +468,12 @@ function Portal() {
       }
       if (mods === null) setFailed(true)
       else setModules(mods)
+      // Kept for the offline screen, and the offline copy renewed (lib/offline: test logins only).
+      if (uid && me.data?.full_name && mods) {
+        rememberMe({ uid, ecode: String(me.data.ecode ?? ''), full_name: me.data.full_name.trim(),
+          tiles: arrange(mods, me.data.tile_order ?? []).map(m => ({ code: m.code, name: m.name, path: m.path, icon: m.icon })) })
+        void offlineWorker(me.data.ecode)
+      }
 
       /*
        * Administrators go straight to the work.
