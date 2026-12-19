@@ -67,6 +67,8 @@ const late = (ms) => new Promise((_, no) => setTimeout(() => no(new Error('slow'
 /** A page: the network, kept as the copy; the copy when the network fails or takes over 10 s. */
 async function page(req, key) {
   const c = await caches.open(CACHE)
+  // Known to be offline: the copy at once, not after the network gives up.
+  if (self.navigator && self.navigator.onLine === false) { const hit = await c.match(key); if (hit) return hit }
   try {
     const res = await Promise.race([fetch(req), late(10000)])
     if (res.ok && res.type === 'basic' && !res.redirected) await c.put(key, res.clone())

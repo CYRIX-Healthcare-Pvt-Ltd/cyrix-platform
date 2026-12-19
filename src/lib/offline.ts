@@ -15,12 +15,10 @@ export type OfflineMe = { uid: string; ecode: string; full_name: string; tiles: 
 /** Whose session this browser holds now, read straight from storage (works with no network). */
 function sessionUid(): string | null {
   try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)
-      if (!k || !/^sb-.+-auth-token$/.test(k)) continue
-      const id = JSON.parse(localStorage.getItem(k) ?? 'null')?.user?.id
-      if (id) return String(id)
-    }
+    // This project only: a phone can still hold the old project's sign-in from before the Mumbai move (19 Dec).
+    const ref = new URL(import.meta.env.VITE_SUPABASE_URL).hostname.split('.')[0]
+    const id = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`) ?? 'null')?.user?.id
+    if (id) return String(id)
   } catch { /* storage refused */ }
   return null
 }
