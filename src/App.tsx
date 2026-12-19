@@ -166,6 +166,13 @@ export default function App() {
   const ombudsPage = speakUpEnabled() && /^\/ombuds(\/|$)/.test(window.location.pathname)
   const booting = !ombudsPage && (!ready || (!!session && !device) || (toCyra && device?.state === 'ok'))
   useEffect(() => { if (!booting) window.cyraSplash?.done() }, [booting])
+  // Signal bars but no internet: an expired sign-in being renewed or the device check can hang
+  // here for a minute or more. 10 s on the splash falls back to the offline screen (test logins).
+  useEffect(() => {
+    if (!booting) return
+    const t = window.setTimeout(() => setOfflineView(v => v ?? savedMe()), 10000)
+    return () => window.clearTimeout(t)
+  }, [booting])
 
   // No data or Wi-Fi: the portal as the last online visit left it, only Travel open (the user, 19 Dec; test logins).
   // Once shown it stays until Refresh is pressed: the sign-in read offline is not one to go back to.
