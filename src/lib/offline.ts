@@ -10,7 +10,7 @@ export const offlineOn = (ecode?: string | null) => !!ecode && TEST.has(ecode.to
 
 const KEY = 'cyrix.offline.portal'
 export type OfflineTile = { code: string; name: string; path: string; icon: string | null }
-export type OfflineMe = { uid: string; ecode: string; full_name: string; tiles: OfflineTile[] }
+export type OfflineMe = { uid: string; id?: string; ecode: string; full_name: string; tiles: OfflineTile[] }
 
 /** Whose session this browser holds now, read straight from storage (works with no network). */
 function sessionUid(): string | null {

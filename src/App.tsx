@@ -480,7 +480,7 @@ function Portal() {
       else setModules(mods)
       // Kept for the offline screen, and the offline copy renewed (lib/offline: test logins only).
       if (uid && me.data?.full_name && mods) {
-        rememberMe({ uid, ecode: String(me.data.ecode ?? ''), full_name: me.data.full_name.trim(),
+        rememberMe({ uid, id: String(me.data.id), ecode: String(me.data.ecode ?? ''), full_name: me.data.full_name.trim(),
           tiles: arrange(mods, me.data.tile_order ?? []).map(m => ({ code: m.code, name: m.name, path: m.path, icon: m.icon })) })
         void offlineWorker(me.data.ecode)
       }
