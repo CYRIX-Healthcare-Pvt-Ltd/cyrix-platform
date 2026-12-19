@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
   travel module and camera"). The portal opens from the copy public/push-sw.js?offline=1 keeps, shows an Offline bar,
   and only Travel opens, for its visit camera. Test logins first.
 */
-const TEST = new Set(['E6666', 'E7777', 'E8888', 'E9999'])
-export const offlineOn = (ecode?: string | null) => !!ecode && TEST.has(ecode.toUpperCase())
+// Everybody since 19 Dec (the user: "Push to all"); test logins only before.
+export const offlineOn = (ecode?: string | null) => !!ecode
 
 const KEY = 'cyrix.offline.portal'
 export type OfflineTile = { code: string; name: string; path: string; icon: string | null }
@@ -29,17 +29,6 @@ export function rememberMe(me: OfflineMe) {
     if (offlineOn(me.ecode)) localStorage.setItem(KEY, JSON.stringify(me))
     else localStorage.removeItem(KEY)
   } catch { /* storage refused */ }
-}
-
-/** Temporary (19 Dec): why the offline screen was not used, shown under the load error. */
-export function offlineWhy(): string {
-  try {
-    const raw = localStorage.getItem(KEY)
-    const me = raw ? (JSON.parse(raw) as OfflineMe) : null
-    const sid = sessionUid()
-    return ['key:' + (me ? me.ecode : 'none'), 'session:' + (sid ? (me && sid === me.uid ? 'same' : 'other') : 'none'),
-      'sw:' + (navigator.serviceWorker?.controller?.scriptURL.split('/').pop() ?? 'none'), 'net:' + navigator.onLine].join(' ')
-  } catch (e) { return 'err ' + String(e).slice(0, 40) }
 }
 
 /** The person kept, only while the same person is still signed in on this browser. */
