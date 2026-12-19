@@ -32,7 +32,7 @@ import { warmModule, warmWhenIdle } from './lib/warm'
 import { speakUpEnabled, speakUpIconVisible } from './lib/speakup/gate'
 import SpeakUpButton from './SpeakUpButton'
 import OfflinePortal from './Offline'
-import { offlineWorker, rememberMe, savedMe, useOnline } from './lib/offline'
+import { offlineWhy, offlineWorker, rememberMe, savedMe, useOnline } from './lib/offline'
 // Its own small chunk, fetched only by somebody opening /org, so the portal's first load does not grow.
 const OrgChart = lazy(() => import('./OrgChart'))
 const ExpertLink = lazy(() => import('./ExpertLink'))
@@ -610,6 +610,7 @@ function Portal() {
               {retrying ? 'Trying…' : 'Try again'}
             </button>
             {' '}— or tell HR if it keeps happening.
+            <span style={{ display: 'block', fontSize: '11px', opacity: 0.6, marginTop: '4px' }}>{offlineWhy()}</span>
           </p>
         )}
 

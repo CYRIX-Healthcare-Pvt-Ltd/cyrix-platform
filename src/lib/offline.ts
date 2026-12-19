@@ -33,6 +33,17 @@ export function rememberMe(me: OfflineMe) {
   } catch { /* storage refused */ }
 }
 
+/** Temporary (19 Dec): why the offline screen was not used, shown under the load error. */
+export function offlineWhy(): string {
+  try {
+    const raw = localStorage.getItem(KEY)
+    const me = raw ? (JSON.parse(raw) as OfflineMe) : null
+    const sid = sessionUid()
+    return ['key:' + (me ? me.ecode : 'none'), 'session:' + (sid ? (me && sid === me.uid ? 'same' : 'other') : 'none'),
+      'sw:' + (navigator.serviceWorker?.controller?.scriptURL.split('/').pop() ?? 'none'), 'net:' + navigator.onLine].join(' ')
+  } catch (e) { return 'err ' + String(e).slice(0, 40) }
+}
+
 /** The person kept, only while the same person is still signed in on this browser. */
 export function savedMe(): OfflineMe | null {
   try {
