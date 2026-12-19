@@ -388,6 +388,9 @@ function Portal() {
   /** HR, IT and Marketing post to Cyrix Digest, from a tile here rather than a KPI tab (the user, 2 Nov). */
   const [digestDesk, setDigestDesk] = useState(false)
   const [failed, setFailed] = useState(false)
+  // Signal bars but no internet: the phone still says online, so a failed or
+  // 10 s load falls back to the offline screen kept from the last visit.
+  const [lost, setLost] = useState<ReturnType<typeof savedMe>>(null)
   /** A retry is in flight, so the button says so rather than doing nothing. */
   const [retrying, setRetrying] = useState(false)
   /**
@@ -466,7 +469,7 @@ function Portal() {
       if (me.data?.full_name) {
         setMe({ full_name: me.data.full_name.trim(), avatar: me.data.avatar ?? null, id: String(me.data.id), ecode: String(me.data.ecode ?? ''), mgrId: me.data.reporting_manager_id ?? null, tiles: me.data.tile_order ?? null, layout: me.data.tile_layout ?? null })
       }
-      if (mods === null) setFailed(true)
+      if (mods === null) { const kept = savedMe(); if (kept) setLost(kept); else setFailed(true) }
       else setModules(mods)
       // Kept for the offline screen, and the offline copy renewed (lib/offline: test logins only).
       if (uid && me.data?.full_name && mods) {
@@ -518,6 +521,14 @@ function Portal() {
     })()
     return () => { alive = false }
   }, [])
+
+  useEffect(() => {
+    if (modules !== null || failed) return
+    const t = window.setTimeout(() => setLost(l => l ?? savedMe()), 10000)
+    return () => window.clearTimeout(t)
+  }, [modules, failed])
+
+  if (lost) return <OfflinePortal me={lost} icons={ICONS} />
 
   return (
     <div className={['portal', rankOne && 'r1', myBday && 'bd'].filter(Boolean).join(' ')}>
